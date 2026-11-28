@@ -35,6 +35,15 @@ export const metadata: Metadata = {
     title: "Afriklang",
   },
   // Manifest is served from `src/app/manifest.ts`.
+  // collect.afriklang.com is the signed-in contributor app, not a marketing
+  // page: keep every route out of search results. Contributors arrive from
+  // afriklang.com/contribute, which is the page meant to rank.
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+    googleBot: { index: false, follow: false, noimageindex: true },
+  },
   formatDetection: {
     telephone: false,
   },
