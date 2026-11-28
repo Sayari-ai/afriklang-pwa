@@ -39,7 +39,7 @@ export function qcLimitsOf(card: Pick<CampaignCard, "qc_limits">): QcLimits {
  * it may go to the review screen. The length check runs again on it, with its own mission's rules:
  * a crash between saving the draft and the check could keep a take that must be recorded again,
  * and it must not come back as a checked take (its metadata would say the app's checks passed).
- * Advice (quiet, noisy, short pause) is not blocking: the review screen shows it, as always.
+ * Advice (quiet, noisy, long pauses) is not blocking: the review screen shows it, as always.
  */
 export function draftProblem(analysis: TakeAnalysis, card: CampaignCard, mission: Mission): TakeProblem | null {
   const c = checkTake(analysis, takeRules(card, mission));

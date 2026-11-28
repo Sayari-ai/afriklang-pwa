@@ -361,19 +361,19 @@ export async function sha256Hex(blob: Blob): Promise<string> {
 
 // ── Capture checks (the dashboard and Sayari refuse the same blocking problems) ────
 
-export type TakeProblem = "silent" | "too_short" | "too_long" | "too_quiet" | "clipped" | "silence" | "noisy" | "pauses";
+export type TakeProblem = "silent" | "too_short" | "too_long" | "too_quiet" | "clipped" | "noisy" | "pauses";
 
 export type TakeRules = {
   durationMinS: number;
   durationMaxS: number;
   minLevelDbfs: number;
+  /** The campaign's silence margin, sent with the take's metadata; the studio records it (paddingS), it is not checked. */
   silenceMarginS: number;
   /** Sayari's live QC limits from the campaign card; SAYARI_QC when absent. */
   qc?: QcLimits;
 };
 
 const DURATION_TOLERANCE_S = 0.5;
-const SILENCE_SLACK = 0.5;
 
 /**
  * What is wrong with a take. `blocking`: it cannot be sent, record again. Only the length blocks
@@ -384,6 +384,14 @@ const SILENCE_SLACK = 0.5;
  * background or with more than half of the take silent between the first and the last word: the
  * advice uses those same limits (SAYARI_QC), measured the same way (sayariQc), so it neither
  * warns about a take Sayari accepts nor stays quiet about one it refuses (APP2-01, X-05).
+ *
+ * The silence margins (silence_before_s / silence_after_s) are measured and sent as metadata but
+ * not advised on (2026-11-28): the studio records them itself (the lead before "Speak now", the
+ * tail after Stop), nothing downstream refuses a take for them, and the measure counts any 20 ms
+ * frame above the speech threshold as voice, so a click, the phone's own vibration at the start,
+ * the microphone settling or a sound in the room zeroed a margin. The advice showed on about a
+ * third of all takes, at the same rate on every phone and take length, and taught speakers to
+ * press "Send anyway" past the advice that matters.
  */
 export type TakeCheck = { problem: TakeProblem; blocking: boolean };
 
@@ -408,8 +416,5 @@ export function checkTake(a: TakeAnalysis, rules: TakeRules): TakeCheck | null {
   if (a.qc && a.qc.background_noise_db > lim.maxBackgroundNoiseDb) return advise("noisy");
   // Long pauses between the words (Sayari's inner silence ratio).
   if (a.qc && a.qc.silence_ratio > lim.maxSilenceRatio) return advise("pauses");
-  const needed = rules.silenceMarginS * SILENCE_SLACK;
-  // In a loud place the pause was there but drowned: say what is wrong (the noise), not "leave a pause".
-  if (a.silence_before_s < needed || a.silence_after_s < needed) return advise(noisyRoom ? "noisy" : "silence");
   return null;
 }

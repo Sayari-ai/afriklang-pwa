@@ -27,7 +27,8 @@ export type AnalyticsEvents = {
   studio_opened: { campaign_kind: CampaignKind; language: string; to_record: number; focused: boolean };
   record_started: { campaign_kind: CampaignKind; mission_type: string; take_number: number };
   record_mic_error: { code: MicErrorCode; in_app_browser: boolean };
-  take_checked: { result: TakeCheckResult; problem?: string; duration_s: number; mission_type: string };
+  /** `silence_before_s` / `silence_after_s`: the measured margins, no longer advised on (kept to watch the measure). */
+  take_checked: { result: TakeCheckResult; problem?: string; duration_s: number; mission_type: string; silence_before_s?: number; silence_after_s?: number };
   take_submitted: { take_number: number; mission_type: string; campaign_kind: CampaignKind; sent_anyway: boolean; offline: boolean };
   take_skipped: { mission_type: string; campaign_kind: CampaignKind };
   /** `has_sayari_id` false: the upload answer carried no recording id, so no verdict can find this take (X-09). */
