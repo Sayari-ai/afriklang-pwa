@@ -32,6 +32,9 @@ describe("track", () => {
     start();
     track("take_checked", { result: "advice", problem: "too_quiet", duration_s: 4.2, mission_type: "read" });
     expect(fake.capture).toHaveBeenCalledWith("take_checked", { result: "advice", problem: "too_quiet", duration_s: 4.2, mission_type: "read" }, undefined);
+    // the measured silence margins ride along (no longer advised on, kept to watch the measure)
+    track("take_checked", { result: "ok", duration_s: 8, mission_type: "read", silence_before_s: 0, silence_after_s: 1.2 });
+    expect(fake.capture).toHaveBeenCalledWith("take_checked", { result: "ok", duration_s: 8, mission_type: "read", silence_before_s: 0, silence_after_s: 1.2 }, undefined);
   });
 
   it("sends at once when asked (the page is about to go away)", () => {

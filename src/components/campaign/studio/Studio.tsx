@@ -351,7 +351,7 @@ export function Studio({ campaignId, card, missions, userId, speakerId, contribu
       // Only a blocking problem sends the speaker back to record; advice is shown on the review screen.
       const check = checkTake(analysis, rules);
       const p = check?.blocking ? check.problem : null;
-      track("take_checked", { result: p ? "problem" : check ? "advice" : "ok", ...(check ? { problem: check.problem } : {}), duration_s: Math.round(analysis.duration_s * 10) / 10, mission_type: missionTypeIn(byIdRef.current, mid) });
+      track("take_checked", { result: p ? "problem" : check ? "advice" : "ok", ...(check ? { problem: check.problem } : {}), duration_s: Math.round(analysis.duration_s * 10) / 10, mission_type: missionTypeIn(byIdRef.current, mid), silence_before_s: Math.round(analysis.silence_before_s * 10) / 10, silence_after_s: Math.round(analysis.silence_after_s * 10) / 10 });
       if (p) void clearDraft(userId, campaignId);
       setTake(p ? null : { blob, analysis, recordedAt, inputSampleRate, processing, quietHintShown, takeNumber, ...(opts.cutShort ? { cutShort: true } : {}) });
       setProblem(p);
@@ -869,9 +869,9 @@ export function Studio({ campaignId, card, missions, userId, speakerId, contribu
     );
   }
 
-  // Advice about the take on the review screen (quiet, noisy, short pause): the speaker may send anyway.
+  // Advice about the take on the review screen (quiet, noisy, long pauses): the speaker may send anyway.
   const check = take ? checkTake(take.analysis, rules) : null;
-  const advice = check && !check.blocking ? (check.problem as "silent" | "clipped" | "too_quiet" | "noisy" | "silence" | "pauses") : null;
+  const advice = check && !check.blocking ? (check.problem as "silent" | "clipped" | "too_quiet" | "noisy" | "pauses") : null;
   // A focus counts its own queue ("1 of 2"); otherwise the whole campaign's missions.
   const focusProgress = focusActive ? queueProgress(queue, (id) => { const m = byId.get(id); return Boolean(m && canRecordNow(m, onPhone)); }) : null;
   const position = focusProgress ? focusProgress.position : Math.min(Math.max(1, missions.length - open + 1), missions.length);

@@ -68,7 +68,6 @@
     "too_long": "Trop long : restez sous {max, plural, one {# seconde} other {# secondes}}.",
     "too_quiet": "Un peu trop faible. Rapprochez le téléphone de votre bouche et parlez plus fort.",
     "clipped": "Trop fort, le son sature. Éloignez un peu le téléphone.",
-    "silence": "Laissez un court silence avant et après avoir parlé : attendez « Parlez », et restez silencieux un instant à la fin.",
     "noisy": "Trop de bruit de fond : votre voix ne ressort pas assez. Éloignez-vous du bruit (télévision, ventilateur, rue) ou rapprochez un peu le téléphone.",
     "again": "Recommencer"
   },
@@ -78,7 +77,6 @@
     "clipped": "Le son est très fort et peut être saturé. Réécoutez : si votre voix est claire, vous pouvez l'envoyer. Sinon, éloignez un peu le téléphone et recommencez.",
     "too_quiet": "Votre voix est un peu faible. Réécoutez : si chaque mot est clair, vous pouvez l'envoyer. Sinon, rapprochez le téléphone et recommencez.",
     "noisy": "Il y a du bruit de fond. Réécoutez : si votre voix s'entend bien par-dessus, vous pouvez l'envoyer. Sinon, éloignez-vous du bruit et recommencez.",
-    "silence": "Vous avez commencé ou fini de parler tout au bord de l'enregistrement. Réécoutez : si aucun mot n'est coupé, vous pouvez l'envoyer. Sinon, attendez « Parlez » et restez silencieux un instant à la fin.",
     "pauses": "Il y a de longues pauses entre vos mots. Réécoutez : si toute la phrase y est, vous pouvez l'envoyer. Sinon, recommencez en parlant sans vous arrêter."
   },
   "saved": {

@@ -28,7 +28,7 @@ export type CaptureInfo = {
   quietHintShown: boolean;
   /**
    * The one advisory problem the review screen showed for this take (quiet, clipped, noisy,
-   * silence at the edges, no voice), or null when the app's checks found nothing to say. A
+   * long pauses, no voice), or null when the app's checks found nothing to say. A
    * blocking problem (the length) never reaches a submit.
    */
   advice: TakeProblem | null;

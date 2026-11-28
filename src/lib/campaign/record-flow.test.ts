@@ -35,6 +35,15 @@ describe("QC limits from the card (decision B)", () => {
     expect(checkTake(a, takeRules(card({ qc_limits: live }), mission()))).toEqual({ problem: "clipped", blocking: false });
     expect(checkTake({ ...a, qc: { ...a.qc, clipping_ratio: 0 } }, takeRules(card({ qc_limits: live }), mission()))).toEqual({ problem: "noisy", blocking: false });
   });
+  it("the pauses advice follows Sayari's live silence ratio (65 % in prod Settings, 2026-11-28)", () => {
+    const prod = { min_snr_db: 10, max_background_noise_db: -20, max_clipping_ratio: 0.01, max_silence_ratio: 0.65 };
+    const take = (silence_ratio: number) => ({ duration_s: 30, level_dbfs: -20, peak_dbfs: -3, silence_before_s: 2, silence_after_s: 2, qc: { snr_db: 30, background_noise_db: -60, silence_ratio, clipping_ratio: 0 } });
+    // 60 % silent between the first and last word: Sayari accepts it under 65 %, so no advice
+    expect(checkTake(take(0.6), takeRules(card({ qc_limits: prod }), mission()))).toBeNull();
+    expect(checkTake(take(0.7), takeRules(card({ qc_limits: prod }), mission()))).toEqual({ problem: "pauses", blocking: false });
+    // a card without qc_limits (Sayari unreachable from the dashboard) falls back to Sayari's code default, 50 %
+    expect(checkTake(take(0.6), takeRules(card(), mission()))).toEqual({ problem: "pauses", blocking: false });
+  });
 });
 
 describe("misc", () => {

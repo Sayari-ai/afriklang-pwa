@@ -49,7 +49,6 @@ describe("checkTake", () => {
     expect(checkTake({ ...good, duration_s: 2 }, rules)).toEqual(block("too_short"));
     expect(checkTake({ ...good, duration_s: 2.6 }, rules)).toBeNull(); // within the 0.5 s tolerance
     expect(checkTake({ ...good, duration_s: 16 }, rules)).toEqual(block("too_long"));
-    expect(checkTake({ ...good, silence_before_s: 0.5 }, rules)).toBeNull(); // half the margin is enough
   });
 
   it("everything else is advice: the speaker may send anyway", () => {
@@ -57,8 +56,29 @@ describe("checkTake", () => {
     // nothing above the silence threshold: said as "silent"
     expect(checkTake(analyzeSamples(new Float32Array(16000 * 4), 16000), rules)).toEqual(advise("silent"));
     expect(checkTake({ ...good, level_dbfs: -50 }, rules)).toEqual(advise("too_quiet"));
-    expect(checkTake({ ...good, silence_before_s: 0.2 }, rules)).toEqual(advise("silence"));
-    expect(checkTake({ ...good, silence_after_s: 0.4 }, rules)).toEqual(advise("silence"));
+  });
+
+  it("short silence margins are not advised: the studio records them, nothing downstream refuses a take for them", () => {
+    expect(checkTake({ ...good, silence_before_s: 0 }, rules)).toBeNull();
+    expect(checkTake({ ...good, silence_after_s: 0 }, rules)).toBeNull();
+    expect(checkTake({ ...good, silence_before_s: 0, silence_after_s: 0, qc: qcOk }, rules)).toBeNull();
+  });
+
+  it("one short sound at an edge zeroes the measured margin (why the advice was dropped, 2026-11-28)", () => {
+    // The take the studio records: 1.2 s lead, the voice, 1.2 s tail, in a quiet room.
+    const voice = tone(4, 0.1);
+    const lead = silence(1.2);
+    const tail = silence(1.2);
+    // 20 ms at -40 dBFS, 20 dB under the voice: the phone's vibration as the lead starts, the
+    // microphone settling, a tap or a click.
+    const blip = tone(0.02, 0.014);
+    lead.set(blip, 0);
+    tail.set(blip, Math.round(0.9 * RATE));
+    const a = analyzeSamples(join(lead, voice, tail), RATE);
+    expect(a.silence_before_s).toBe(0);
+    expect(a.silence_after_s).toBeCloseTo(0.28, 1);
+    // still measured and sent as metadata, but no advice on a take nothing is wrong with
+    expect(checkTake(a, rules)).toBeNull();
   });
 
   it("the length is checked first: a silent or clipped take of the wrong length is refused", () => {
@@ -121,8 +141,9 @@ describe("background noise (APP-012)", () => {
     const take = mix(join(silence(1.2), tone(3, 0.02), silence(1.2)), noise(5.4, -38));
     const a = analyzeStats(meter(take), { leadS: 1.2 });
     expect(checkTake({ ...a, level_dbfs: Math.max(a.level_dbfs, -34) }, rules)).toEqual({ problem: "noisy", blocking: false });
-    expect(checkTake({ duration_s: 8, level_dbfs: -20, peak_dbfs: -3, silence_before_s: 0, silence_after_s: 1, noise_floor_dbfs: -40 }, rules)).toEqual({ problem: "noisy", blocking: false });
-    expect(checkTake({ duration_s: 8, level_dbfs: -20, peak_dbfs: -3, silence_before_s: 0, silence_after_s: 1, noise_floor_dbfs: -70 }, rules)).toEqual({ problem: "silence", blocking: false });
+    expect(checkTake({ duration_s: 8, level_dbfs: -30, peak_dbfs: -3, silence_before_s: 1, silence_after_s: 1, noise_floor_dbfs: -35 }, rules)).toEqual({ problem: "noisy", blocking: false });
+    // 20 dB above a -40 dBFS background is enough for Sayari: no advice, whatever the margins
+    expect(checkTake({ duration_s: 8, level_dbfs: -20, peak_dbfs: -3, silence_before_s: 0, silence_after_s: 1, noise_floor_dbfs: -40 }, rules)).toBeNull();
   });
 
   it("keeps the -50 dBFS rule in a quiet room (the dashboard's numbers do not move)", () => {
