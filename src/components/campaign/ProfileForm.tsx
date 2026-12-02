@@ -24,6 +24,7 @@ import {
   initialValues,
   languageCodeOf,
   languageDisplayName,
+  lockedCountryOf,
   matchVariety,
   nativeLanguageFallback,
   outsideTargets,
@@ -94,6 +95,11 @@ export function ProfileForm({ card, cards, contributor, onSaved, heading }: Prop
     }
     return countryOptions((c) => names?.of(c) ?? c, locale);
   }, [locale]);
+  // The global track's country lock: the dashboard sends the country of the locale the speaker
+  // signed up for, and refuses any other. Live (the hub refreshes behind a saved copy), shown
+  // read-only, and always the country sent (validateProfile).
+  const locked = lockedCountryOf(contributor);
+  const lockedName = locked ? (countries.find((c) => c.value === locked)?.label ?? locked) : null;
   // The variety is the native language's. On a card in another language the form has no list for
   // it: free text, no chips, and no promise about what is new (profile-form.ts).
   const sameLanguage = native === card.language.code;
@@ -140,7 +146,7 @@ export function ProfileForm({ card, cards, contributor, onSaved, heading }: Prop
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (sending.current) return;
-    const { input, errors: found } = validateProfile({ ...values, native_language: native }, choices, canAdd, firstChoices?.map((c) => c.code) ?? null);
+    const { input, errors: found } = validateProfile({ ...values, native_language: native }, choices, canAdd, firstChoices?.map((c) => c.code) ?? null, locked);
     setErrors(found);
     if (!input) {
       setFailure(null);
@@ -347,7 +353,25 @@ export function ProfileForm({ card, cards, contributor, onSaved, heading }: Prop
           <p>{t("varietyOutsideBody", { varieties: outside.join(", ") })}</p>
         </Notice>
       ) : null}
-      {field("country", t("country"), select("country", countries))}
+      {locked
+        ? field(
+            "country",
+            t("country"),
+            (p) => (
+              <input
+                id={p.id}
+                type="text"
+                readOnly
+                aria-readonly="true"
+                aria-describedby={p.describedBy}
+                aria-invalid={p.invalid}
+                value={lockedName ?? locked}
+                className={control.replace("bg-white", "bg-slate-100")}
+              />
+            ),
+            t("countryLocked"),
+          )
+        : field("country", t("country"), select("country", countries))}
       {field(
         "region",
         t("region"),

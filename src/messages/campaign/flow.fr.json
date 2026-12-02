@@ -30,6 +30,7 @@
     "varietyOutsideBody": "Cette campagne s'adresse aux locuteurs de : {varieties}. Vous pouvez quand même enregistrer votre variété : vos missions de cette campagne attendront que l'équipe Afriklang l'ait examinée.",
     "country": "Pays où vous vivez",
     "countryPlaceholder": "Choisissez votre pays",
+    "countryLocked": "Fixé par la langue choisie lors de votre inscription.",
     "region": "Région ou ville",
     "regionHint": "Par exemple : Thiès",
     "gender": "Sexe",
