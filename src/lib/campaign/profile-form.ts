@@ -36,6 +36,17 @@ export function countryOptions(nameOf: (code: string) => string, locale: string)
   return [...toOptions(AFRICAN_COUNTRIES), ...toOptions(OTHER_COUNTRIES)];
 }
 
+/**
+ * The country the dashboard locks the profile to (`contributor.locked_country`, global track), or
+ * null. Checked rather than trusted by type: only a two-letter code the form knows counts.
+ */
+export function lockedCountryOf(contributor: Pick<ContributorView, "locked_country">): string | null {
+  const v = contributor.locked_country;
+  if (typeof v !== "string") return null;
+  const code = v.trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(code) && ALL_COUNTRIES.has(code) ? code : null;
+}
+
 export type ProfileValues = { [K in keyof ProfileInput]: string };
 /**
  * What is wrong with one field. "server": the field was refused by the server (a 400 with
@@ -144,8 +155,11 @@ export function outsideTargets(variety: string, card: Pick<CampaignCard, "langua
  * `canAdd`: whether a name outside `choices` may be sent (canAddVarieties).
  * `nativeChoices`: the language codes the form asks the first language among
  * (firstLanguageChoices), when it asks; the answer must be one of them.
+ * `locked`: the country the dashboard locks the profile to (lockedCountryOf); it is sent whatever
+ * the field holds.
  */
-export function validateProfile(v: ProfileValues, choices: readonly string[], canAdd = true, nativeChoices: readonly string[] | null = null): { input: ProfileInput | null; errors: ProfileErrors } {
+export function validateProfile(v: ProfileValues, choices: readonly string[], canAdd = true, nativeChoices: readonly string[] | null = null, locked: string | null = null): { input: ProfileInput | null; errors: ProfileErrors } {
+  if (locked) v = { ...v, country: locked };
   const t = (s: string) => s.trim();
   const errors: ProfileErrors = {};
   const need = (k: keyof ProfileInput, ok: (s: string) => boolean) => {
@@ -310,13 +324,16 @@ export function firstLanguageChoices(cards: readonly Pick<CampaignCard, "kind" |
  * dashboard files the variety under the native language. When none of the first two is known and
  * the tests span several languages, the form asks instead (firstLanguageChoices), and the
  * speaker's answer replaces this value.
+ *
+ * The country: the dashboard's lock (global track, lockedCountryOf) wins over a stored one, which
+ * the dashboard would refuse.
  */
-export function initialValues(card: Pick<CampaignCard, "language">, contributor: Pick<ContributorView, "profile" | "first_language" | "gender">, ua: string): ProfileValues {
+export function initialValues(card: Pick<CampaignCard, "language">, contributor: Pick<ContributorView, "profile" | "first_language" | "gender" | "locked_country">, ua: string): ProfileValues {
   const s = contributor.profile.values;
   return {
     native_language: languageCodeOf(s?.nativeLanguage) ?? languageCodeOf(contributor.first_language?.code) ?? card.language.code,
     variety: s?.variety ?? "",
-    country: s?.country ?? "",
+    country: lockedCountryOf(contributor) ?? s?.country ?? "",
     region: s?.region ?? "",
     gender: s?.gender ? (offeredGender(s.gender) ?? "") : (offeredGender(contributor.gender) ?? ""),
     age_band: s?.ageBand ?? "",

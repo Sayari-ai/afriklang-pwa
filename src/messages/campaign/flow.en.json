@@ -30,6 +30,7 @@
     "varietyOutsideBody": "This campaign is for speakers of {varieties}. You can still save your variety: your missions in this campaign will wait until the Afriklang team has looked at it.",
     "country": "Country you live in",
     "countryPlaceholder": "Choose your country",
+    "countryLocked": "Set by the language you signed up for.",
     "region": "Region or city",
     "regionHint": "For example: Thiès",
     "gender": "Sex",

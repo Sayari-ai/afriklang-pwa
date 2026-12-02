@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AFRICAN_COUNTRIES, ALL_COUNTRIES, canAddVarieties, isStandardVariety, countryOptions, firstLanguageChoices, formNativeLanguage, guessDevice, initialValues, languageCodeOf, languageDisplayName, matchVariety, nativeLanguageFallback, outsideTargets, profileErrorsFromServer, suggestVarieties, validateProfile, varietyChoices, varietyKey, type ProfileValues } from "./profile-form";
+import { AFRICAN_COUNTRIES, ALL_COUNTRIES, canAddVarieties, isStandardVariety, countryOptions, firstLanguageChoices, formNativeLanguage, guessDevice, initialValues, languageCodeOf, languageDisplayName, lockedCountryOf, matchVariety, nativeLanguageFallback, outsideTargets, profileErrorsFromServer, suggestVarieties, validateProfile, varietyChoices, varietyKey, type ProfileValues } from "./profile-form";
 
 const ok: ProfileValues = { native_language: "wol", variety: "Baol-Baol", country: "SN", region: " Thiès ", gender: "female", age_band: "30-44", device: "Android" };
 const varieties = ["Baol-Baol", "Saloum-Saloum"];
@@ -139,6 +139,35 @@ describe("countries", () => {
     expect(new Set(opts.map((o) => o.value)).size).toBe(opts.length);
     expect(ALL_COUNTRIES.size).toBe(opts.length);
     expect(AFRICAN_COUNTRIES).toHaveLength(54);
+  });
+});
+
+describe("country lock (global track)", () => {
+  const card = { language: { code: "eng", name: "English", varieties: [], known_varieties: [], standard_variety: null } } as unknown as Parameters<typeof initialValues>[0];
+  const none = { complete: false, missing: [], values: null };
+  const storedFr = { complete: true, missing: [], values: { nativeLanguage: "eng", variety: "British English", country: "FR", region: null, gender: null, ageBand: null, device: null } };
+
+  it("reads only a two-letter code the form knows", () => {
+    expect(lockedCountryOf({ locked_country: "GB" })).toBe("GB");
+    expect(lockedCountryOf({ locked_country: " gb " })).toBe("GB");
+    expect(lockedCountryOf({ locked_country: null })).toBeNull();
+    expect(lockedCountryOf({})).toBeNull();
+    expect(lockedCountryOf({ locked_country: "GBR" })).toBeNull();
+    expect(lockedCountryOf({ locked_country: "ZZ" })).toBeNull();
+    expect(lockedCountryOf({ locked_country: 7 as unknown as string })).toBeNull();
+  });
+
+  it("prefills the locked country, over a stored one", () => {
+    expect(initialValues(card, { profile: none, locked_country: "GB" }, "").country).toBe("GB");
+    expect(initialValues(card, { profile: storedFr, locked_country: "GB" }, "").country).toBe("GB");
+    expect(initialValues(card, { profile: storedFr }, "").country).toBe("FR");
+    expect(initialValues(card, { profile: storedFr, locked_country: null }, "").country).toBe("FR");
+  });
+
+  it("always sends the locked country", () => {
+    expect(validateProfile({ ...ok, country: "FR" }, varieties, true, null, "GB").input?.country).toBe("GB");
+    expect(validateProfile({ ...ok, country: "" }, varieties, true, null, "GB").errors.country).toBeUndefined();
+    expect(validateProfile({ ...ok, country: "FR" }, varieties).input?.country).toBe("FR");
   });
 });
 

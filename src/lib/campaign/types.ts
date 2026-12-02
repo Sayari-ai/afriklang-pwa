@@ -30,6 +30,13 @@ export type ContributorView = {
    * older dashboard does not send it; null when the form did not ask or the applicant did not say.
    */
   gender?: "female" | "male" | null;
+  /**
+   * The global track's country lock: the ISO 3166-1 alpha-2 country of the locale the contributor
+   * signed up for ("GB" for en-GB). When set, the profile's country is that one, shown read-only;
+   * the dashboard refuses any other. Optional: an older dashboard does not send it; null on the
+   * African track (or when several countries are allowed).
+   */
+  locked_country?: string | null;
 };
 
 /**

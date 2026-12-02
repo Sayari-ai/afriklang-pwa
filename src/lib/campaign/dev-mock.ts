@@ -382,6 +382,8 @@ function contributor(s: State): ContributorView {
     first_language: s.oldApplicant ? null : { code: "wol", name: "Wolof" },
     // The sex given on the application form: prefills the profile's (the speaker can change it).
     gender: "female",
+    // The global track's country lock: none for this African-track speaker.
+    locked_country: null,
   };
 }
 
