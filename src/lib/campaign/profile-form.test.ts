@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AFRICAN_COUNTRIES, ALL_COUNTRIES, canAddVarieties, isStandardVariety, countryOptions, firstLanguageChoices, formNativeLanguage, guessDevice, initialValues, languageCodeOf, languageDisplayName, lockedCountryOf, matchVariety, nativeLanguageFallback, outsideTargets, profileErrorsFromServer, suggestVarieties, validateProfile, varietyChoices, varietyKey, type ProfileValues } from "./profile-form";
+import { AFRICAN_COUNTRIES, ALL_COUNTRIES, canAddVarieties, isStandardVariety, countryOptions, firstLanguageChoices, formNativeLanguage, guessDevice, initialValues, languageCodeOf, languageDisplayName, lockedCountryOf, matchVariety, outsideTargets, profileErrorsFromServer, suggestVarieties, validateProfile, varietyChoices, varietyKey, type ProfileValues } from "./profile-form";
 
 const ok: ProfileValues = { native_language: "wol", variety: "Baol-Baol", country: "SN", region: " Thiès ", gender: "female", age_band: "30-44", device: "Android" };
 const varieties = ["Baol-Baol", "Saloum-Saloum"];
@@ -115,20 +115,6 @@ describe("free text and server answers", () => {
     // The native language has no field on the form: its error is named as its own, and shown by the variety.
     expect(profileErrorsFromServer({ nativeLanguage: "unknown" })).toEqual({ native_language: "server" });
     expect(profileErrorsFromServer({ native_language: "unknown", variety: "x" })).toEqual({ native_language: "server", variety: "server" });
-  });
-  it("falls back to the card's language once when the dashboard does not know the native language, unless one is stored (A5)", () => {
-    const fuc = { language: { code: "fuc", name: "Pulaar", varieties: [] } };
-    const input = { native_language: "wol", variety: "Dakar", country: "SN", region: "Thiès", gender: "female", age_band: "30-44", device: "Android" };
-    const refused = { native_language: "Native language must be one of the known languages." };
-    // The code came from the application form or the card, nothing is stored yet: this card's language stands in.
-    expect(nativeLanguageFallback(input, refused, fuc, null)).toEqual({ ...input, native_language: "fuc" });
-    expect(nativeLanguageFallback(input, { nativeLanguage: "unknown" }, fuc, null)).toEqual({ ...input, native_language: "fuc" });
-    // A stored native language is never overwritten by the app (A5): the speaker reads the server's words instead.
-    expect(nativeLanguageFallback(input, refused, fuc, "wol")).toBeNull();
-    // Already the card's language, so nothing else to try; or another field refused: no retry.
-    expect(nativeLanguageFallback({ ...input, native_language: "fuc" }, refused, fuc, null)).toBeNull();
-    expect(nativeLanguageFallback(input, { variety: "unknown" }, fuc, null)).toBeNull();
-    expect(nativeLanguageFallback(input, undefined, fuc, null)).toBeNull();
   });
 });
 
@@ -268,23 +254,28 @@ describe("first language question", () => {
     expect(firstLanguageChoices(wolFuc, { profile: stored(null), first_language: null }, "en")).toHaveLength(2);
     expect(firstLanguageChoices(wolFuc, { profile: stored("WOL"), first_language: null }, "en")).toHaveLength(2);
   });
-  it("does not ask when the native language is stored or the application form named a first language", () => {
+  it("does not ask when the native language is stored or the application form named a coded first language", () => {
     expect(firstLanguageChoices(wolFuc, { profile: stored("wol"), first_language: null }, "en")).toBeNull();
     expect(firstLanguageChoices(wolFuc, { profile: none, first_language: { code: "fuc", name: "Pulaar" } }, "en")).toBeNull();
-    // Known by name only (no code yet): the tests' languages are not the first one, so no question.
-    expect(firstLanguageChoices(wolFuc, { profile: none, first_language: { code: null, name: "Seereer" } }, "en")).toBeNull();
   });
-  it("counts languages, not cards, and only qualification tests", () => {
-    // One language: nothing to ask, the card's language stands in as before.
-    expect(firstLanguageChoices([test("wol", "Wolof")], { profile: none, first_language: null }, "en")).toBeNull();
+  it("never fills the native language silently (linguistic audit, 4 Dec 2026)", () => {
+    // One language: still asked (it used to be filled with the card's language).
+    expect(firstLanguageChoices([test("wol", "Wolof")], { profile: none, first_language: null }, "en")).toEqual([{ code: "wol", name: "Wolof" }]);
+    // Known by name only (no code): asked, never the card's language by default.
+    expect(firstLanguageChoices(wolFuc, { profile: none, first_language: { code: null, name: "Seereer" } }, "en")).toHaveLength(2);
+    // The dashboard refused the coded first language it sent: asked again (force), a stored one still wins.
+    expect(firstLanguageChoices(wolFuc, { profile: none, first_language: { code: "fra", name: "French" } }, "en", true)).toHaveLength(2);
+    expect(firstLanguageChoices(wolFuc, { profile: stored("wol"), first_language: { code: "fra", name: "French" } }, "en", true)).toBeNull();
+  });
+  it("counts languages, not cards, tests and campaigns alike", () => {
     // A second attempt of the same test is the same language.
-    expect(firstLanguageChoices([test("wol", "Wolof"), test("wol", "Wolof")], { profile: none, first_language: null }, "en")).toBeNull();
-    // A collection campaign is not a test.
-    expect(firstLanguageChoices([test("wol", "Wolof"), collection("fuc", "Pulaar")], { profile: none, first_language: null }, "en")).toBeNull();
+    expect(firstLanguageChoices([test("wol", "Wolof"), test("wol", "Wolof")], { profile: none, first_language: null }, "en")).toEqual([{ code: "wol", name: "Wolof" }]);
+    // A collection campaign's language counts too.
+    expect(firstLanguageChoices([test("wol", "Wolof"), collection("fuc", "Pulaar")], { profile: none, first_language: null }, "en")).toHaveLength(2);
     expect(firstLanguageChoices([], { profile: none, first_language: null }, "en")).toBeNull();
     // A card whose code is not a language code cannot be sent as one: left out.
-    expect(firstLanguageChoices([test("wol", "Wolof"), test("FUC", "Pulaar")], { profile: none, first_language: null }, "en")).toBeNull();
-    expect(firstLanguageChoices([test("wol", "Wolof"), test("fuc", "Pulaar"), test("bam", "Bambara"), collection("srr", "Seereer")], { profile: none, first_language: null }, "fr").map((c) => c.code)).toEqual(["bam", "fuc", "wol"]);
+    expect(firstLanguageChoices([test("wol", "Wolof"), test("FUC", "Pulaar")], { profile: none, first_language: null }, "en")).toEqual([{ code: "wol", name: "Wolof" }]);
+    expect(firstLanguageChoices([test("wol", "Wolof"), test("fuc", "Pulaar"), test("bam", "Bambara"), collection("srr", "Seereer")], { profile: none, first_language: null }, "fr").map((c) => c.code)).toEqual(["bam", "fuc", "srr", "wol"]);
   });
   it("names a card without a name from its code", () => {
     expect(firstLanguageChoices([test("wol", ""), test("fuc", "Pulaar")], { profile: none, first_language: null }, "en")).toEqual([{ code: "fuc", name: "Pulaar" }, { code: "wol", name: "Wolof" }]);

@@ -1,6 +1,6 @@
 /** Pure parts of the profile form: allowed values, validation, defaults. No React, no DOM. */
 
-import { isQualification, type CampaignCard, type ContributorView, type ProfileInput } from "./types";
+import { type CampaignCard, type ContributorView, type ProfileInput } from "./types";
 
 // Mirror the dashboard's closed lists (src/lib/campaigns/reference.ts); the server validates again.
 // The app asks Female or Male only; the dashboard also knows "other" / "undisclosed" (set by an admin).
@@ -213,21 +213,6 @@ export function profileErrorsFromServer(fieldErrors: Record<string, string> | un
   return out;
 }
 
-/**
- * The profile to send again when the dashboard refused `native_language` (a code it does not
- * know: the application form may name a language the campaigns' list lacks): the same input with
- * this card's language, as the form filled it before the first language existed, rather than a
- * speaker stuck on a field they cannot see. Null when there is nothing to retry: the refusal
- * names other fields, the input already carries the card's language, or a native language is
- * stored on the profile (`stored`), which the app never overwrites (A5): the speaker then reads
- * the server's words.
- */
-export function nativeLanguageFallback(input: ProfileInput, fieldErrors: Record<string, string> | undefined, card: Pick<CampaignCard, "language">, stored: string | null): ProfileInput | null {
-  if (stored || !profileErrorsFromServer(fieldErrors).native_language) return null;
-  if (input.native_language === card.language.code) return null;
-  return { ...input, native_language: card.language.code };
-}
-
 /** A short device name from the user agent, e.g. "Android". Editable by the person. */
 export function guessDevice(ua: string): string {
   if (/android/i.test(ua)) return "Android";
@@ -282,31 +267,28 @@ export function formNativeLanguage(contributor: Pick<ContributorView, "profile" 
 export type LanguageChoice = { code: string; name: string };
 
 /**
- * The languages the form asks the first language among, or null when it does not ask (the form
- * then fills the native language itself, see initialValues). It asks only when nothing else says
- * which language is the speaker's first: no native language is stored, the dashboard sends no
- * first language (null, or absent on an older dashboard), and the speaker has qualification tests
- * in two or more languages. Otherwise an applicant tested in Wolof and Pulaar with neither known
- * would get whichever test they open first as their native language, and their variety filed
- * under it for good.
+ * The languages the form asks the first language among, or null when it does not ask. The form
+ * never fills the native language silently (linguistic audit, 4 Dec 2026: a second-language
+ * speaker was delivered as a native one): it asks whenever no native language is stored and the
+ * dashboard sends no coded first language (null, absent on an older dashboard, or known by name
+ * only), even with a single language to choose, and again (`force`) when the dashboard refused the
+ * first language it sent. The speaker then states which of their campaigns' languages they grew up
+ * speaking; one who grew up speaking none of them reads the refusal and contacts the team.
  *
- * The choices are the languages of every test card in the list (one per language, whatever its
- * state or whether it still has missions: each is a language the applicant chose), sorted by name.
- * A first language the dashboard knows only by name (`code` null) still counts as known: the
- * tests' languages are then not the speaker's first, and the form keeps its old behaviour.
+ * The choices are the languages of every card in the list (tests and campaigns, one per language,
+ * whatever its state), sorted by name.
  */
-export function firstLanguageChoices(cards: readonly Pick<CampaignCard, "kind" | "language">[], contributor: Pick<ContributorView, "profile" | "first_language">, locale: string): LanguageChoice[] | null {
+export function firstLanguageChoices(cards: readonly Pick<CampaignCard, "kind" | "language">[], contributor: Pick<ContributorView, "profile" | "first_language">, locale: string, force = false): LanguageChoice[] | null {
   if (languageCodeOf(contributor.profile.values?.nativeLanguage)) return null;
-  if (contributor.first_language != null) return null;
+  if (!force && languageCodeOf(contributor.first_language?.code)) return null;
   const byCode = new Map<string, LanguageChoice>();
   for (const c of cards) {
-    if (!isQualification(c)) continue;
     const code = languageCodeOf(c.language?.code);
     if (!code || byCode.has(code)) continue;
     const name = typeof c.language.name === "string" && c.language.name.trim() ? c.language.name.trim() : languageDisplayName(code, locale);
     byCode.set(code, { code, name });
   }
-  if (byCode.size < 2) return null;
+  if (byCode.size < 1) return null;
   return [...byCode.values()].sort((a, b) => a.name.localeCompare(b.name, locale));
 }
 
@@ -319,11 +301,11 @@ export function firstLanguageChoices(cards: readonly Pick<CampaignCard, "kind" |
  * field stays on the form, so the speaker sees it and can change it.
  *
  * The native language (see also formNativeLanguage): the stored one wins; then the language the applicant marked as first on
- * the application form; then this card's language. A speaker tested in Wolof (native) and Pulaar
- * keeps Wolof whichever test card they open first: the profile is one per speaker, and the
- * dashboard files the variety under the native language. When none of the first two is known and
- * the tests span several languages, the form asks instead (firstLanguageChoices), and the
- * speaker's answer replaces this value.
+ * the application form; then this card's language, as a placeholder only: when none of the first
+ * two is known the form asks (firstLanguageChoices) and sends the speaker's answer, never this
+ * value. A speaker tested in Wolof (native) and Pulaar keeps Wolof whichever test card they open
+ * first: the profile is one per speaker, and the dashboard files the variety under the native
+ * language.
  *
  * The country: the dashboard's lock (global track, lockedCountryOf) wins over a stored one, which
  * the dashboard would refuse.
