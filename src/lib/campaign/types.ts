@@ -31,12 +31,23 @@ export type ContributorView = {
    */
   gender?: "female" | "male" | null;
   /**
-   * The global track's country lock: the ISO 3166-1 alpha-2 country of the locale the contributor
-   * signed up for ("GB" for en-GB). When set, the profile's country is that one, shown read-only;
-   * the dashboard refuses any other. Optional: an older dashboard does not send it; null on the
-   * African track (or when several countries are allowed).
+   * The global track's country lock (2 Dec): the ISO 3166-1 alpha-2 country of the locale the
+   * contributor signed up for. Always null since dashboard 0119 (3 Dec): a locale's country is
+   * where they grew up, and the country they live in is free. When set (an older dashboard), the
+   * profile's country is that one, shown read-only. Optional.
    */
   locked_country?: string | null;
+  /**
+   * Global track (dashboard 0119): ISO 3166-1 alpha-2 of where they grew up speaking their
+   * locale, the accent's origin (en-GH: Ghana), wherever they live now. Optional; null on the
+   * African track. Display only.
+   */
+  origin_country?: string | null;
+  /**
+   * Global track: whole years lived outside origin_country, null when they live there or it is
+   * not known. Goes into each take's metadata (speaker.years_abroad). Optional.
+   */
+  years_abroad?: number | null;
 };
 
 /**

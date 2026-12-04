@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUDIO_SCHEMA_VERSION, buildAudioMetadata, parseDevice, varietyFor } from "./audio-metadata";
+import { AUDIO_SCHEMA_VERSION, buildAudioMetadata, parseDevice, varietyFor, yearsAbroadOf } from "./audio-metadata";
 import type { CampaignCard, ContributorView, Mission } from "./types";
 
 const card = {
@@ -18,11 +18,11 @@ const contributor = {
 const mission = (over: Partial<Mission> = {}) =>
   ({ mission_id: "m1", code: "M0007", type: "read", position: 7, status: "todo", rejection_reason: null, prompt: { id: "P007", text_or_topic: "Dama bëgg…", category: null }, duration_s: { min: 3, max: 15 }, partner_speaker_id: null, partner_ready: false, recording: null, ...over }) as Mission;
 const capture = { recordedAt: new Date("2026-10-12T09:00:00Z"), submittedAt: new Date("2026-10-12T09:00:05Z"), inputSampleRate: 48000, processing: { echoCancellation: true }, sizeBytes: 204844, paddingS: 1.2, quietHintShown: false, advice: null, sentAnyway: false, takeNumber: 2, sessionId: "s1", indexInSession: 3, appLocale: "fr", utcOffsetMin: 0, device: { label: "Android Chrome", os: "Android", browser: "Chrome" }, appVersion: "0.1.0", appBuild: "107836e1a2b3" };
-const build = (m: Mission, over: Partial<typeof capture> = {}) =>
+const build = (m: Mission, over: Partial<typeof capture> = {}, who: ContributorView = contributor) =>
   buildAudioMetadata({
     card,
     mission: m,
-    contributor,
+    contributor: who,
     analysis: { duration_s: 6.4, level_dbfs: -22, peak_dbfs: -3, silence_before_s: 1.2, silence_after_s: 1.3, sample_rate: 16000, channels: 1 },
     rules: { durationMinS: 3, durationMaxS: 15, minLevelDbfs: -35, silenceMarginS: 1 },
     sha256: "a".repeat(64),
@@ -37,7 +37,7 @@ describe("audio metadata document", () => {
     expect(d.prompt.role).toBe("transcript_reference");
     expect(d.quality).toMatchObject({ app_checks_passed: true, advice: null, sent_anyway: false });
     expect(d.audio).toMatchObject({ capture_sample_rate: 48000, resampled: true, processing: { echo_cancellation: true, noise_suppression: null } });
-    expect(d.speaker).toEqual({ speaker_id: "SPK-7Q2M9X4D", native_language: "wol", variety: "Baol-Baol", country: "SN", region: "Thiès", gender: "female", age_band: "30-44", declared_device: "Samsung A14" });
+    expect(d.speaker).toEqual({ speaker_id: "SPK-7Q2M9X4D", native_language: "wol", variety: "Baol-Baol", country: "SN", region: "Thiès", gender: "female", age_band: "30-44", declared_device: "Samsung A14", years_abroad: null });
     expect(d.consent).toEqual({ recorded: true, account_version: "v2", campaign_version: "v1" });
     expect(d.conversation).toBeNull();
     expect(JSON.stringify(d)).not.toMatch(/@|email|name":"[A-Z][a-z]+ [A-Z]/);
@@ -92,5 +92,19 @@ describe("variety per campaign (APP-015)", () => {
     expect(varietyFor(test("x".repeat(80)), who("wol", "Dakar"))).toBe("x".repeat(80));
     // A collection campaign ignores the field.
     expect(varietyFor({ ...card("wol", ["Dakar"]), kind: "collection" as const, qualification: { attempt_no: 1, stage: "recording" as const, decision: null, accepted: null, total: 10, retry_after: null, variety: "Saloum" } }, who("wol", "Dakar"))).toBe("Dakar");
+  });
+});
+
+describe("speaker.years_abroad (global track, dashboard 0119)", () => {
+  it("carries a Ghanaian in London's years abroad, and nothing else", () => {
+    const londoner = { ...contributor, years_abroad: 12 } as ContributorView;
+    const d = build(mission(), {}, londoner);
+    expect(d.speaker.years_abroad).toBe(12);
+    expect(yearsAbroadOf({ years_abroad: 0 })).toBe(0);
+    expect(yearsAbroadOf({ years_abroad: null })).toBeNull();
+    expect(yearsAbroadOf({})).toBeNull();
+    expect(yearsAbroadOf({ years_abroad: 3.5 })).toBeNull();
+    expect(yearsAbroadOf({ years_abroad: 120 })).toBeNull();
+    expect(yearsAbroadOf({ years_abroad: "4" as unknown as number })).toBeNull();
   });
 });

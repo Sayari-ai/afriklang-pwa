@@ -11,7 +11,7 @@ import type { TakeAnalysis, TakeProblem, TakeRules } from "@/lib/audio/analyze";
 import type { CampaignCard, ContributorView, Mission } from "./types";
 import { MAX_TEXT } from "./profile-form";
 
-/** Additive keys only since 2.0 (`quality.advice`, `quality.sent_anyway`); Sayari does not read the version. */
+/** Additive keys only since 2.0 (`quality.advice`, `quality.sent_anyway`, `speaker.years_abroad`); Sayari does not read the version. */
 export const AUDIO_SCHEMA_VERSION = "afriklang.audio/2.0";
 
 export type CaptureInfo = {
@@ -140,6 +140,10 @@ export function buildAudioMetadata(args: {
       gender: nn(p?.gender),
       age_band: nn(p?.ageBand),
       declared_device: nn(p?.device),
+      // Global track (dashboard 0119): whole years lived outside the country they grew up in, the
+      // locale's country (a Ghanaian in London recording English (Ghana)). Null when they live
+      // there, on the African track, or from an older dashboard.
+      years_abroad: yearsAbroadOf(contributor),
     },
     conversation:
       mission.type === "conversational"
@@ -188,6 +192,12 @@ function testVariety(v: unknown): string | null {
  * language (APP-015): the profile is one per speaker, so saved from a campaign in another
  * language, its variety is that language's and must not label this campaign's audio. Null otherwise.
  */
+/** contributor.years_abroad when it is a whole number from 0 to 99, else null (never trusted blindly). */
+export function yearsAbroadOf(contributor: Pick<ContributorView, "years_abroad">): number | null {
+  const v = contributor.years_abroad;
+  return typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 99 ? v : null;
+}
+
 export function varietyFor(card: Pick<CampaignCard, "language" | "kind" | "qualification">, contributor: Pick<ContributorView, "profile">): string | null {
   if (card.kind === "qualification") {
     const v = testVariety(card.qualification?.variety);
