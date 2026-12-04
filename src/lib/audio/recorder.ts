@@ -159,9 +159,14 @@ export function acquireMicStream(): Promise<MediaStream> {
       audio: {
         channelCount: 1,
         sampleRate: WAV_TARGET_SAMPLE_RATE, // hint; iOS ignores
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
+        // Raw capture (linguistic audit, 4 Dec 2026): the browser's echo cancellation, noise
+        // suppression and gain control differ by phone and browser, leave artefacts, hide the
+        // real background noise from the quality checks and make the level check meaningless.
+        // Speech datasets want the microphone's own signal. What the browser actually applied
+        // is still read back with getSettings() and sent in each take's metadata (processing).
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
       },
       video: false,
     })

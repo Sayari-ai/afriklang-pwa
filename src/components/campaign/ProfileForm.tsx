@@ -26,7 +26,6 @@ import {
   languageDisplayName,
   lockedCountryOf,
   matchVariety,
-  nativeLanguageFallback,
   outsideTargets,
   profileErrorsFromServer,
   suggestVarieties,
@@ -75,7 +74,10 @@ export function ProfileForm({ card, cards, contributor, onSaved, heading }: Prop
   // list: the hub paints from the last saved copy and refreshes it behind, so the question may come
   // or go after the form opened. While it is asked, the native language is the speaker's answer
   // (empty until they give one); otherwise the live contributor's (formNativeLanguage).
-  const firstChoices = useMemo(() => firstLanguageChoices(cards, contributor, locale), [cards, contributor, locale]);
+  // Asked again (forceAsk) when the dashboard refused the first language it sent us: never a silent
+  // switch to the card's language (linguistic audit, 4 Dec 2026).
+  const [forceAsk, setForceAsk] = useState(false);
+  const firstChoices = useMemo(() => firstLanguageChoices(cards, contributor, locale, forceAsk), [cards, contributor, locale, forceAsk]);
   const [firstAnswer, setFirstAnswer] = useState("");
   const native = formNativeLanguage(contributor, firstChoices, firstAnswer, values.native_language);
   const [errors, setErrors] = useState<ProfileErrors>({});
@@ -158,17 +160,13 @@ export function ProfileForm({ card, cards, contributor, onSaved, heading }: Prop
     setFailure(null);
     setServerSaid(null);
     try {
-      let res = await saveProfile(input);
-      if (!res.ok && res.code === "invalid_input") {
-        // The dashboard does not know the native language (one the application form named): this
-        // card's language stands in, once, rather than a speaker stuck on a field they cannot see.
-        // Never over a stored native language (A5): nativeLanguageFallback refuses then. Never over
-        // the speaker's own answer to the first-language question either: they read the refusal.
-        const again = firstChoices ? null : nativeLanguageFallback(input, res.fieldErrors, card, languageCodeOf(contributor.profile.values?.nativeLanguage));
-        if (again) {
-          setValues((s) => ({ ...s, native_language: again.native_language }));
-          res = await saveProfile(again);
-        }
+      const res = await saveProfile(input);
+      // The dashboard does not know the first language the application form named: the speaker is
+      // asked which of their campaigns' languages they grew up speaking (the refusal shown with the
+      // question), never switched silently to this card's language. Never over a stored native
+      // language (A5), nor when the question is already on screen.
+      if (!res.ok && res.code === "invalid_input" && !firstChoices && !languageCodeOf(contributor.profile.values?.nativeLanguage) && profileErrorsFromServer(res.fieldErrors).native_language) {
+        setForceAsk(true);
       }
       if (res.ok) {
         track("profile_saved", { first_time: !contributor.profile.complete });
