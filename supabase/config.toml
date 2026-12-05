@@ -54,7 +54,7 @@ additional_redirect_urls = [
 # Declaring [auth] makes `config push` compare the WHOLE auth subtree
 # against CLI defaults, not just the keys above. The blocks below pin
 # settings that already exist on the hosted project but differ from
-# CLI defaults — without them a push would silently flip these
+# CLI defaults; without them a push would silently flip these
 # (verified against the remote diff, 2026-07). Don't remove.
 
 [auth.mfa.totp]
