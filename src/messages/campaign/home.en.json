@@ -10,7 +10,7 @@
       "label": "Recordings as samples",
       "on": "On",
       "off": "Off",
-      "help": "Some of your recordings may be played as samples to companies interested in the data. Optional: you can record either way.",
+      "help": "Your test recordings may be played to companies interested in the data, as listening samples. Never sold. Turning this off changes nothing else: you can record either way.",
       "read": "Read the text about samples",
       "failed": "We could not save this choice. Check your connection and try again."
     },

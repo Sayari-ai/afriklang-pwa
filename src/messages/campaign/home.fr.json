@@ -10,7 +10,7 @@
       "label": "Enregistrements comme exemples",
       "on": "Oui",
       "off": "Non",
-      "help": "Certains de vos enregistrements peuvent être écoutés, comme exemples, par des entreprises intéressées par les données. Facultatif : vous pouvez enregistrer dans les deux cas.",
+      "help": "Vos enregistrements de test peuvent être proposés en écoute, comme exemples, à des entreprises intéressées par les données. Jamais vendus. Désactiver cela ne change rien d'autre : vous pouvez enregistrer dans les deux cas.",
       "read": "Lire le texte sur les exemples",
       "failed": "Ce choix n'a pas pu être enregistré. Vérifiez votre connexion et réessayez."
     },

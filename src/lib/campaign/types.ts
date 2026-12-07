@@ -118,8 +118,10 @@ export type CampaignCard = {
    * The optional consent to play the speaker's recordings as samples to prospective customers
    * (decision A). Present only when the dashboard has an active version; never required, never
    * blocks recording. `signed`: this speaker has a live signature of that version.
+   * `part_of_joining` (owner 2026-12-07, contributor notice v4): test recordings as samples come with the
+   * account consent; no separate box, the account menu toggle stays.
    */
-  samples_consent?: { version: string; text_url: string | null; signed: boolean } | null;
+  samples_consent?: { version: string; text_url: string | null; signed: boolean; part_of_joining?: boolean } | null;
   /** "qualification": the speaker's qualification test in this language (not paid; no redo once sent). Absent from older dashboards: a collection campaign. */
   kind?: "collection" | "qualification";
   /** Qualification campaigns only: the current attempt. */

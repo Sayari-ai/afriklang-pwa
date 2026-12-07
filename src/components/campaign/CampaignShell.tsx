@@ -300,7 +300,8 @@ function AccountSheet({ email, onClose }: { email: string | null; onClose: () =>
 }
 
 /**
- * "Recordings as samples: On/Off" (decision A): signs or withdraws the optional samples consent.
+ * "Recordings as samples: On/Off" (decision A): signs or withdraws the samples consent (part of joining
+ * since notice v4, 2026-12-07, and still the speaker's to turn off).
  * Shown only when the dashboard offers it. Never affects recording or uploads.
  */
 function SamplesToggle() {

@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import { signConsent } from "@/lib/campaign/api";
-import { offersSamplesBox, samplesConsentOf } from "@/lib/campaign/samples-consent";
+import { offersSamplesBox, samplesConsentOf, samplesPartOfJoining, showsSamplesWithAccount } from "@/lib/campaign/samples-consent";
 import { track } from "@/lib/analytics/events";
 import { languageInText } from "@/lib/campaign/language-name";
 import { clearWithdrawn } from "@/lib/campaign/withdrawals";
@@ -28,6 +28,8 @@ export function ConsentStep({ type, card, onSigned, onChanged }: Props) {
   // The optional samples consent (decision A): unticked, never needed to go on.
   const samplesOffer = offersSamplesBox(type, card) ? samplesConsentOf(card) : null;
   const samplesUrl = safeExternalUrl(samplesOffer?.textUrl ?? null);
+  // Part of joining (notice v4): the account consent says it; the dashboard records it on signing.
+  const samplesWithAccount = showsSamplesWithAccount(type, card);
   const [samples, setSamples] = useState(false);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false); // a second tap before the re-render must not sign twice
@@ -79,7 +81,7 @@ export function ConsentStep({ type, card, onSigned, onChanged }: Props) {
           <p className="text-base text-slate-700">{type === "account"
               ? t("accountSummary")
               : isQualification(card)
-                ? t("testSummary", { language: languageInText(card.language.name, locale) })
+                ? t(samplesPartOfJoining(card) ? "testSummarySamples" : "testSummary", { language: languageInText(card.language.name, locale) })
                 : topic
                   ? t("campaignSummary", { code: card.code, topic })
                   : t("campaignSummaryNoTopic", { code: card.code })}</p>
@@ -103,6 +105,7 @@ export function ConsentStep({ type, card, onSigned, onChanged }: Props) {
             <input id={`${id}-agree`} type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="size-6 shrink-0 accent-primary" />
             <span className="text-base font-semibold text-slate-900">{t("agree")}</span>
           </label>
+          {samplesWithAccount ? <p className="text-sm text-slate-700">{t("samplesWithAccount")}</p> : null}
           {samplesOffer ? (
             <div className="space-y-1">
               <label htmlFor={`${id}-samples`} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-dashed border-slate-300 px-3 py-2">
