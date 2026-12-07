@@ -99,7 +99,12 @@
     "noLink": "The consent text link is missing. Please contact the Afriklang team.",
     "testSummary": "By agreeing, you take your {language} qualification test. Your test recordings are used only to assess your test and to evaluate Afriklang's speech tools; they are never part of a dataset. You can withdraw at any time.",
     "testSummarySamples": "By agreeing, you take your {language} qualification test. Your test recordings are used to assess your test and to evaluate Afriklang's speech tools, and may be played to companies as listening samples (never sold; you can turn this off in the menu). They are never part of a dataset. You can withdraw at any time.",
-    "campaignSummaryNoTopic": "By agreeing, you take part in the campaign {code}. Your recordings will be used as described in the text. You can withdraw from this campaign at any time."
+    "campaignSummaryNoTopic": "By agreeing, you take part in the campaign {code}. Your recordings will be used as described in the text. You can withdraw from this campaign at any time.",
+    "accept": "Accept",
+    "acceptWithoutSamples": "Accept without samples",
+    "refuseByEmail": "To refuse the contributor terms, write to legal@afriklang.com: we will withdraw your consent and close your contributor account.",
+    "confirmTitle": "Confirm the updated contributor terms",
+    "confirmLead": "We emailed you about the updated contributor terms (contributor notice, version 4). As we did not hear from you within 24 hours, they now apply to your account. Please read them and tell us your choice."
   },
   "instructions": {
     "title": "How to record",

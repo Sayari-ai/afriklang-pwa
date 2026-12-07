@@ -71,7 +71,8 @@ export type Rewards = { accepted: number; accepted_s?: number; pending_s?: numbe
 /** The card's `qc_limits`, as the dashboard sends them (Sayari's GET /api/campaign-audio/qc-limits). */
 export type QcLimitsView = { min_snr_db: number; max_background_noise_db: number; max_clipping_ratio: number; max_silence_ratio: number };
 
-export type ConsentView = { required_version: string | null; signed: boolean; signed_version: string | null; text_url: string | null; text_urls?: Record<string, string> | null };
+/** `confirm_due` (account only): recorded by notice (owner 2026-12-07); the app asks once to confirm. */
+export type ConsentView = { required_version: string | null; signed: boolean; signed_version: string | null; text_url: string | null; text_urls?: Record<string, string> | null; confirm_due?: boolean | null };
 
 export type CampaignCard = {
   assignment_id: string;

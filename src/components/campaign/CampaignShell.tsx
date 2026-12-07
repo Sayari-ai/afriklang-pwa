@@ -19,7 +19,7 @@ import { useSetAppLocale } from "@/hooks/use-set-app-locale";
 import { isSupportedLocale } from "@/i18n/locales";
 import { applyInvitationLocale } from "@/stores/app-locale";
 import { signOutHere } from "@/lib/campaign/sign-out";
-import { useCampaignList, useCampaignSession } from "@/lib/campaign/hooks";
+import { useCampaignList, useCampaignSession, useSavedCampaignList } from "@/lib/campaign/hooks";
 import { useAppUpdate } from "@/lib/campaign/app-update";
 import { measureClockSkew } from "@/lib/campaign/clock";
 import { saveOfflinePages } from "@/lib/campaign/offline-pages";
@@ -29,6 +29,7 @@ import { languageCodeOf } from "@/lib/campaign/profile-form";
 import { identifyContributor, resetIdentity } from "@/lib/analytics/client";
 import { signConsent, withdrawSamplesConsent } from "@/lib/campaign/api";
 import { accountSamplesConsent } from "@/lib/campaign/samples-consent";
+import { clearSamplesOffPending, pendingSamplesAction, samplesOffPending } from "@/lib/campaign/samples-off-pending";
 import { safeExternalUrl } from "@/lib/security/safe-url";
 import { ContactTeam } from "./ContactTeam";
 
@@ -47,6 +48,7 @@ export function CampaignShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "";
   const userId = session.status === "signedIn" ? session.userId : null;
   useOutboxRunner(userId);
+  useSamplesOffRetry(userId);
   useOfflinePages();
   useInvitationLocale(/^\/campaign\/[^/]+\/studio/.test(pathname));
   useAnalyticsIdentity(session.status);
@@ -300,6 +302,36 @@ function AccountSheet({ email, onClose }: { email: string | null; onClose: () =>
 }
 
 /**
+ * "Accept without samples" whose "off" call failed (samples-off-pending.ts): sent again whenever the
+ * saved campaign list changes (a reload, the network back), until the list says samples are off.
+ */
+function useSamplesOffRetry(userId: string | null) {
+  const list = useSavedCampaignList();
+  const sending = useRef(false);
+  const offer = list.state === "ready" ? accountSamplesConsent(list.data.campaigns) : null;
+  const signed = offer ? offer.signed : list.state === "ready" ? false : null;
+  const reload = list.reload;
+  useEffect(() => {
+    if (!userId || signed === null || sending.current) return;
+    const action = pendingSamplesAction(samplesOffPending(userId), signed);
+    if (action === "clear") clearSamplesOffPending(userId);
+    if (action !== "withdraw") return;
+    sending.current = true;
+    void withdrawSamplesConsent()
+      .then((res) => {
+        if (res.ok) {
+          clearSamplesOffPending(userId);
+          reload();
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        sending.current = false;
+      });
+  }, [userId, signed, reload]);
+}
+
+/**
  * "Recordings as samples: On/Off" (decision A): signs or withdraws the samples consent (part of joining
  * since notice v4, 2026-12-07, and still the speaker's to turn off).
  * Shown only when the dashboard offers it. Never affects recording or uploads.
@@ -308,6 +340,7 @@ function SamplesToggle() {
   const t = useTranslations("campaign.home.shell.samples");
   const locale = useLocale() === "fr" ? "fr" : "en";
   const list = useCampaignList();
+  const session = useCampaignSession();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const offer = list.state === "ready" ? accountSamplesConsent(list.data.campaigns) : null;
@@ -317,6 +350,8 @@ function SamplesToggle() {
     if (busy) return;
     setBusy(true);
     setFailed(false);
+    // The speaker's newest choice wins over a pending "Accept without samples".
+    if (session.status === "signedIn") clearSamplesOffPending(session.userId);
     const res = offer.signed ? await withdrawSamplesConsent() : await signConsent({ type: "samples", campaignId: offer.campaignId, version: offer.version, locale });
     if (res.ok) list.reload();
     else setFailed(true);
