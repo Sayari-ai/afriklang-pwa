@@ -37,3 +37,8 @@ export function offersSamplesBox(type: "account" | "campaign", card: Pick<Campai
 export function showsSamplesWithAccount(type: "account" | "campaign", card: Pick<CampaignCard, "campaign_id" | "samples_consent">): boolean {
   return type === "account" && samplesConsentOf(card)?.partOfJoining === true;
 }
+
+/** Whether the dashboard marks the samples consent part of joining (notice v4): the test summary then says test recordings may be listening samples. */
+export function samplesPartOfJoining(card: Pick<CampaignCard, "campaign_id" | "samples_consent">): boolean {
+  return samplesConsentOf(card)?.partOfJoining === true;
+}

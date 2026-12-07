@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountSamplesConsent, offersSamplesBox, samplesConsentOf, showsSamplesWithAccount } from "./samples-consent";
+import { accountSamplesConsent, offersSamplesBox, samplesConsentOf, samplesPartOfJoining, showsSamplesWithAccount } from "./samples-consent";
 
 const card = (campaign_id: string, samples_consent?: unknown) => ({ campaign_id, samples_consent }) as never;
 
@@ -26,5 +26,9 @@ describe("samples consent (decision A)", () => {
     expect(showsSamplesWithAccount("account", card("c1", joined))).toBe(true);
     expect(showsSamplesWithAccount("campaign", card("c1", joined))).toBe(false);
     expect(showsSamplesWithAccount("account", card("c1", { version: "v1", text_url: null, signed: false }))).toBe(false);
+    // The test summary mentions listening samples only when they are part of joining (Copilot on #115).
+    expect(samplesPartOfJoining(card("c1", joined))).toBe(true);
+    expect(samplesPartOfJoining(card("c1", { version: "v1", text_url: null, signed: true }))).toBe(false);
+    expect(samplesPartOfJoining(card("c1"))).toBe(false);
   });
 });

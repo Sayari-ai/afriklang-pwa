@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import { signConsent } from "@/lib/campaign/api";
-import { offersSamplesBox, samplesConsentOf, showsSamplesWithAccount } from "@/lib/campaign/samples-consent";
+import { offersSamplesBox, samplesConsentOf, samplesPartOfJoining, showsSamplesWithAccount } from "@/lib/campaign/samples-consent";
 import { track } from "@/lib/analytics/events";
 import { languageInText } from "@/lib/campaign/language-name";
 import { clearWithdrawn } from "@/lib/campaign/withdrawals";
@@ -81,7 +81,7 @@ export function ConsentStep({ type, card, onSigned, onChanged }: Props) {
           <p className="text-base text-slate-700">{type === "account"
               ? t("accountSummary")
               : isQualification(card)
-                ? t("testSummary", { language: languageInText(card.language.name, locale) })
+                ? t(samplesPartOfJoining(card) ? "testSummarySamples" : "testSummary", { language: languageInText(card.language.name, locale) })
                 : topic
                   ? t("campaignSummary", { code: card.code, topic })
                   : t("campaignSummaryNoTopic", { code: card.code })}</p>
