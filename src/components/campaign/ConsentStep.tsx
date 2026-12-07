@@ -7,6 +7,8 @@ import { offersSamplesBox, samplesConsentOf, samplesPartOfJoining, showsSamplesW
 import { track } from "@/lib/analytics/events";
 import { languageInText } from "@/lib/campaign/language-name";
 import { clearWithdrawn } from "@/lib/campaign/withdrawals";
+import { useCampaignSession } from "@/lib/campaign/hooks";
+import { clearSamplesOffPending, markSamplesOffPending } from "@/lib/campaign/samples-off-pending";
 import { isQualification, type CampaignCard, type CampaignFailure } from "@/lib/campaign/types";
 import { safeExternalUrl } from "@/lib/security/safe-url";
 import { FailureMessage, Notice, buttonPrimary } from "./CampaignHubParts";
@@ -20,6 +22,8 @@ export function ConsentStep({ type, card, onSigned, onChanged }: Props) {
   const tq = useTranslations("campaign.home.qualification");
   const locale = useLocale() === "fr" ? "fr" : "en";
   const id = useId();
+  const session = useCampaignSession();
+  const userId = session.status === "signedIn" ? session.userId : null;
   const consent = card.consents[type];
   // The address is typed by an admin on the dashboard: only http(s) may become a link.
   // The text in the language the speaker reads the app in (the locale recorded on signing).
@@ -47,6 +51,11 @@ export function ConsentStep({ type, card, onSigned, onChanged }: Props) {
     sending.current = true;
     setBusy(true);
     setFailure(null);
+    // The choice outlives this screen: kept on the phone until samples are off (the shell retries).
+    if (userId && type === "account" && samplesWithAccount) {
+      if (withoutSamples) markSamplesOffPending(userId);
+      else clearSamplesOffPending(userId);
+    }
     try {
       const res = await signConsent({ type, campaignId: type === "campaign" ? card.campaign_id : undefined, version, locale });
       if (res.ok) {
@@ -60,6 +69,7 @@ export function ConsentStep({ type, card, onSigned, onChanged }: Props) {
         if (withoutSamples) {
           const off = await withdrawSamplesConsent();
           if (!off.ok) return setFailure(off);
+          if (userId) clearSamplesOffPending(userId);
         }
         track("consent_signed", type === "campaign" ? { kind: type, campaign_kind: card.kind ?? "collection" } : { kind: type, ...(withoutSamples ? { samples: "off" } : {}), ...(confirming ? { confirm: true } : {}) });
         return onSigned();
