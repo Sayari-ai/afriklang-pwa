@@ -88,6 +88,7 @@
     "readText": "Read the full consent text",
     "opensNewTab": "(opens in a new tab)",
     "agree": "I have read and agree",
+    "samplesWithAccount": "Joining includes your test recordings being played to companies as listening samples. They are never sold. You can turn this off at any time in the menu.",
     "samplesOptIn": "Also let Afriklang play some of my recordings as samples to companies interested in the data (optional; you can change this at any time).",
     "samplesText": "Read the text about samples",
     "agreeFirst": "Tick the box above once you have read the text to continue.",
