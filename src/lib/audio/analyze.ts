@@ -376,10 +376,15 @@ export type TakeRules = {
 const DURATION_TOLERANCE_S = 0.5;
 
 /**
- * What is wrong with a take. `blocking`: it cannot be sent, record again. Only the length blocks
+ * What is wrong with a take. `blocking`: it cannot be sent, record again. The length blocks
  * (2026-10-19, the user's decision: speakers found the other checks too strict); the dashboard and
- * Sayari refuse the same lengths. Everything else is advice shown on the review screen, and the
- * speaker may send anyway. The dashboard no longer refuses a clipped take (2026-11-06); Sayari's
+ * Sayari refuse the same lengths. A take with no voice in it blocks too (2026-12-10, the user's
+ * decision), but only when Sayari's own measures (sayariQc) make its refusal certain
+ * (noVoiceRefused): on 9 Dec five such takes were sent anyway past the "silent" advice and all came
+ * back refused (SNR about 0.5 dB), so the speaker lost a round trip and the mission. A take the app
+ * hears no voice in but Sayari may accept (the speaker started during the lead, so the measured
+ * floor was the voice; a weak voice just under the SNR limit) stays advice. Everything else is advice shown on the review screen, and the speaker may send
+ * anyway. The dashboard no longer refuses a clipped take (2026-11-06); Sayari's
  * automatic check refuses one above 1 % clipped samples, under 10 dB SNR, over -20 dBFS of
  * background or with more than half of the take silent between the first and the last word: the
  * advice uses those same limits (SAYARI_QC), measured the same way (sayariQc), so it neither
@@ -395,6 +400,22 @@ const DURATION_TOLERANCE_S = 0.5;
  */
 export type TakeCheck = { problem: TakeProblem; blocking: boolean };
 
+/**
+ * How far under Sayari's SNR limit a take with no voice frame must be before it is refused here.
+ * Sayari may clean a campaign take (denoise, trim) before it measures it, so a weak but real voice
+ * just under the limit could still pass there; a take this far under it has no voice to save.
+ */
+export const NO_VOICE_SNR_MARGIN_DB = 5;
+
+/**
+ * For a take with no voice frame: is it certain Sayari refuses it? Digital silence (nothing at all,
+ * Sayari counts it all silence) or a "voice" not even NO_VOICE_SNR_MARGIN_DB under Sayari's SNR limit
+ * above the background (the 9 Dec takes: about 0.5 dB against 10).
+ */
+export function noVoiceRefused(qc: SayariQc, lim: QcLimits): boolean {
+  return qc.silence_ratio >= 1 || qc.snr_db < lim.minSnrDb - NO_VOICE_SNR_MARGIN_DB;
+}
+
 /** The first thing wrong with a take, or null when it is fine. */
 export function checkTake(a: TakeAnalysis, rules: TakeRules): TakeCheck | null {
   const noisyRoom = a.noise_floor_dbfs != null && a.noise_floor_dbfs > NOISY_FLOOR_DBFS;
@@ -402,12 +423,16 @@ export function checkTake(a: TakeAnalysis, rules: TakeRules): TakeCheck | null {
   const advise = (problem: TakeProblem): TakeCheck => ({ problem, blocking: false });
   if (a.duration_s < rules.durationMinS - DURATION_TOLERANCE_S) return block("too_short");
   if (a.duration_s > rules.durationMaxS + DURATION_TOLERANCE_S) return block("too_long");
+  const lim = rules.qc ?? SAYARI_QC;
   // Not one frame above the speech threshold: the microphone heard nothing (muted, covered or not
-  // working), or nothing rose above a loud background.
-  if (a.level_dbfs <= FLOOR_DB) return advise(noisyRoom ? "noisy" : "silent");
+  // working), or nothing rose above a loud background. Blocking when Sayari would refuse it anyway;
+  // a take saved by an older version has no Sayari measures and stays advice.
+  if (a.level_dbfs <= FLOOR_DB) {
+    const problem = noisyRoom ? "noisy" : "silent";
+    return a.qc && noVoiceRefused(a.qc, lim) ? block(problem) : advise(problem);
+  }
   // A few full-scale samples (a plosive, a cough) are common and accepted; Sayari refuses above 1 %.
   // A take saved by an older version has no ratio: no advice rather than a false alarm.
-  const lim = rules.qc ?? SAYARI_QC;
   if (a.qc && a.qc.clipping_ratio > lim.maxClippingRatio) return advise("clipped");
   if (a.level_dbfs < rules.minLevelDbfs) return advise("too_quiet");
   // The voice barely stands out from the background (APP-012), by Sayari's measure when known.

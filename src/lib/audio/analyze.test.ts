@@ -44,7 +44,7 @@ describe("checkTake", () => {
   const block = (problem: string) => ({ problem, blocking: true });
   const advise = (problem: string) => ({ problem, blocking: false });
 
-  it("accepts a good take; only a wrong length blocks", () => {
+  it("accepts a good take; a wrong length blocks", () => {
     expect(checkTake(good, rules)).toBeNull();
     expect(checkTake({ ...good, duration_s: 2 }, rules)).toEqual(block("too_short"));
     expect(checkTake({ ...good, duration_s: 2.6 }, rules)).toBeNull(); // within the 0.5 s tolerance
@@ -53,9 +53,60 @@ describe("checkTake", () => {
 
   it("everything else is advice: the speaker may send anyway", () => {
     expect(checkTake({ ...good, peak_dbfs: 0, qc: { ...qcOk, clipping_ratio: 0.02 } }, rules)).toEqual(advise("clipped"));
-    // nothing above the silence threshold: said as "silent"
-    expect(checkTake(analyzeSamples(new Float32Array(16000 * 4), 16000), rules)).toEqual(advise("silent"));
     expect(checkTake({ ...good, level_dbfs: -50 }, rules)).toEqual(advise("too_quiet"));
+    expect(checkTake({ ...good, qc: { ...qcOk, snr_db: 5 } }, rules)).toEqual(advise("noisy"));
+  });
+
+  describe("no voice heard (2026-12-10: blocking when Sayari would refuse it)", () => {
+    // Deterministic white noise (LCG), the 9 Dec takes: a laptop microphone giving only a steady hiss.
+    const noise = (seconds: number, amp: number) => {
+      let x = 12345;
+      return Float32Array.from({ length: Math.round(seconds * RATE) }, () => {
+        x = (x * 1103515245 + 12345) % 2 ** 31;
+        return amp * (x / 2 ** 30 - 1);
+      });
+    };
+    const measure = (samples: Float32Array, leadS?: number) => {
+      const m = createTakeMeter(RATE);
+      m.push(samples);
+      return analyzeStats(m.stats(), { leadS });
+    };
+
+    it("a take that is all digital silence is refused: Sayari finds it all silence", () => {
+      expect(checkTake(analyzeSamples(silence(4), RATE), rules)).toEqual(block("silent"));
+    });
+
+    it("a take of steady background noise with no voice is refused (Sayari's SNR is about 0 dB)", () => {
+      const a = measure(noise(6, 0.05), 1.2);
+      expect(a.level_dbfs).toBe(-120);
+      expect(a.qc!.snr_db).toBeLessThan(10);
+      expect(checkTake(a, rules)).toEqual(block("noisy"));
+      // the same in a quiet room is said as "silent"
+      const q = measure(noise(6, 0.001), 1.2);
+      expect(q.level_dbfs).toBe(-120);
+      expect(checkTake(q, rules)).toEqual(block("silent"));
+    });
+
+    it("no voice frame but Sayari would accept it stays advice (the speaker spoke during the lead)", () => {
+      const a = measure(join(tone(1.5, 0.1), silence(3)), 1.5);
+      expect(a.level_dbfs).toBe(-120);
+      expect(a.qc!.snr_db).toBeGreaterThanOrEqual(10);
+      // the voice in the lead was taken for a loud background: said as "noisy", as before
+      expect(checkTake(a, rules)).toEqual(advise("noisy"));
+    });
+
+    it("a take saved by an older version (no Sayari measures) stays advice", () => {
+      expect(checkTake({ ...good, level_dbfs: -120 }, rules)).toEqual(advise("silent"));
+      expect(checkTake({ ...good, level_dbfs: -120, noise_floor_dbfs: -40 }, rules)).toEqual(advise("noisy"));
+    });
+
+    it("only a clear refusal blocks: Sayari may clean the take before it measures it", () => {
+      const a = (snr_db: number) => ({ ...good, level_dbfs: -120, qc: { ...qcOk, snr_db } });
+      expect(checkTake(a(4.9), rules)).toEqual(block("silent"));
+      expect(checkTake(a(5), rules)).toEqual(advise("silent")); // just under 10 dB: may pass once cleaned
+      // the campaign's live limit decides
+      expect(checkTake(a(4.9), { ...rules, qc: { minSnrDb: 8, maxBackgroundNoiseDb: -20, maxClippingRatio: 0.01, maxSilenceRatio: 0.5 } })).toEqual(advise("silent"));
+    });
   });
 
   it("short silence margins are not advised: the studio records them, nothing downstream refuses a take for them", () => {

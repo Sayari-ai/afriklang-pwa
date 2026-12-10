@@ -36,7 +36,7 @@ export function qcLimitsOf(card: Pick<CampaignCard, "qc_limits">): QcLimits {
 
 /**
  * The blocking problem of a take brought back from the phone's storage (drafts.ts), or null when
- * it may go to the review screen. The length check runs again on it, with its own mission's rules:
+ * it may go to the review screen. The blocking checks (length, no voice) run again on it, with its own mission's rules:
  * a crash between saving the draft and the check could keep a take that must be recorded again,
  * and it must not come back as a checked take (its metadata would say the app's checks passed).
  * Advice (quiet, noisy, long pauses) is not blocking: the review screen shows it, as always.
