@@ -4,13 +4,14 @@
  * The recording studio: the missions of a campaign, recorded one after the other.
  *
  *   idle ─tap─► countdown ─► lead (silent) ─► speaking ─stop─► tail (silent) ─► analyzing
- *                                                                         ├─► problem (length) ─► idle
+ *                                                                         ├─► problem (length, no voice) ─► idle
  *                                                                         └─► review ─submit─► next mission
  *                                                       (with advice: no sound, clipped, quiet, noisy, short pause, long pauses)
  *
  * The studio adds the silence the campaign asks for around the voice by itself (it records a
  * moment before saying "Speak now" and keeps recording a moment after Stop), shows a live level
- * ring, and checks each take: a wrong length must be recorded again, anything else is advice.
+ * ring, and checks each take: a wrong length, or no voice where Sayari would refuse the take, must be
+ * recorded again; anything else is advice.
  * Submitting saves the take on the phone (the outbox sends it in the background) and moves
  * straight to the next mission.
  */

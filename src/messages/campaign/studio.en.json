@@ -63,7 +63,7 @@
   },
   "problem": {
     "title": "Let's try that again",
-    "silent": "No sound reached the app. Check the microphone is not covered or muted, then speak clearly.",
+    "silent": "We could not hear your voice. Check the microphone is not covered or muted (on a computer, that the browser uses the right microphone), then speak clearly.",
     "too_short": "Too short: please speak for at least {min, plural, one {# second} other {# seconds}}.",
     "too_long": "Too long: please keep it under {max, plural, one {# second} other {# seconds}}.",
     "too_quiet": "A bit too quiet. Hold the phone closer to your mouth and speak up.",
