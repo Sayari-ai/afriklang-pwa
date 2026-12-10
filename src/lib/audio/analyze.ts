@@ -409,11 +409,11 @@ export const NO_VOICE_SNR_MARGIN_DB = 5;
 
 /**
  * For a take with no voice frame: is it certain Sayari refuses it? Digital silence (nothing at all,
- * Sayari counts it all silence) or a "voice" not even NO_VOICE_SNR_MARGIN_DB under Sayari's SNR limit
+ * Sayari counts it all silence, refused unless the live silence limit is 1) or a "voice" not even NO_VOICE_SNR_MARGIN_DB under Sayari's SNR limit
  * above the background (the 9 Dec takes: about 0.5 dB against 10).
  */
 export function noVoiceRefused(qc: SayariQc, lim: QcLimits): boolean {
-  return qc.silence_ratio >= 1 || qc.snr_db < lim.minSnrDb - NO_VOICE_SNR_MARGIN_DB;
+  return (qc.silence_ratio >= 1 && qc.silence_ratio > lim.maxSilenceRatio) || qc.snr_db < lim.minSnrDb - NO_VOICE_SNR_MARGIN_DB;
 }
 
 /** The first thing wrong with a take, or null when it is fine. */

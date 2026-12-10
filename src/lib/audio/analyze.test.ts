@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeSamples, analyzeStats, checkTake, createTakeMeter, parseWav, sayariQc, sha256Hex } from "./analyze";
+import { analyzeSamples, analyzeStats, checkTake, createTakeMeter, parseWav, SAYARI_QC, sayariQc, sha256Hex } from "./analyze";
 import { encodeWav, floatToPCM16 } from "./wav-encoder";
 
 const RATE = 16_000;
@@ -74,6 +74,9 @@ describe("checkTake", () => {
 
     it("a take that is all digital silence is refused: Sayari finds it all silence", () => {
       expect(checkTake(analyzeSamples(silence(4), RATE), rules)).toEqual(block("silent"));
+      // unless the live silence limit lets a fully silent take through
+      const lenient = { ...rules, qc: { ...SAYARI_QC, maxSilenceRatio: 1 } };
+      expect(checkTake(analyzeSamples(silence(4), RATE), lenient)).toEqual(advise("silent"));
     });
 
     it("a take of steady background noise with no voice is refused (Sayari's SNR is about 0 dB)", () => {
