@@ -42,6 +42,8 @@ export type AnalyticsEvents = {
   tutorial_opened: { video: "s1" | "s2" | "s3"; language: "en" | "fr" };
   /** This page was made by another build than the server runs: links now load pages in full (stale-build.ts). */
   stale_page_detected: { page_build: string; server_build: string };
+  /** A script file of an older version was gone (ChunkLoadError): the error screen reloaded the page once. */
+  chunk_reload: Record<string, never>;
 };
 
 export type AnalyticsEventName = keyof AnalyticsEvents;
@@ -67,6 +69,7 @@ export const ANALYTICS_EVENTS = [
   "app_update_applied",
   "sw_register_failed",
   "stale_page_detected",
+  "chunk_reload",
 ] as const satisfies readonly AnalyticsEventName[];
 
 /** Longest string property kept: codes and language tags are short; anything longer is cut. */

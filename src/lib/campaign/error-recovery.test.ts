@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { retryAction } from "./error-recovery";
+import { isChunkLoadError, reloadOnceForChunkError, retryAction } from "./error-recovery";
 
 describe("retryAction (error screens' Retry button)", () => {
   it("calls retry, the prop Next 16.3+ passes", () => {
@@ -53,5 +53,34 @@ describe("retryAction (error screens' Retry button)", () => {
       reload,
     )();
     expect(reload).toHaveBeenCalledOnce();
+  });
+});
+
+describe("ChunkLoadError reload", () => {
+  const store = () => {
+    const m = new Map<string, string>();
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+  };
+  it("knows a missing script file", () => {
+    expect(isChunkLoadError(Object.assign(new Error("x"), { name: "ChunkLoadError" }))).toBe(true);
+    expect(isChunkLoadError(new Error("Loading chunk 826 failed.\n(error: https://collect.afriklang.com/_next/static/chunks/826-41124b63650f8b70.js)"))).toBe(true);
+    expect(isChunkLoadError(new Error("Loading CSS chunk app-layout failed."))).toBe(true);
+    expect(isChunkLoadError(new TypeError("l[e] is not a function"))).toBe(false);
+    expect(isChunkLoadError(null)).toBe(false);
+  });
+  it("reloads once a minute at most", () => {
+    const s = store();
+    const reload = vi.fn();
+    const err = Object.assign(new Error("x"), { name: "ChunkLoadError" });
+    expect(reloadOnceForChunkError(err, { storage: s, reload, now: 1_000_000 })).toBe(true);
+    expect(reloadOnceForChunkError(err, { storage: s, reload, now: 1_030_000 })).toBe(false);
+    expect(reloadOnceForChunkError(err, { storage: s, reload, now: 1_070_000 })).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+  it("leaves other errors and blocked storage to the error screen", () => {
+    const reload = vi.fn();
+    expect(reloadOnceForChunkError(new Error("other"), { storage: store(), reload })).toBe(false);
+    expect(reloadOnceForChunkError(Object.assign(new Error("x"), { name: "ChunkLoadError" }), { storage: null, reload })).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
   });
 });

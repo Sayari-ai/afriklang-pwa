@@ -995,10 +995,18 @@ export function Studio({ campaignId, card, missions, userId, speakerId, contribu
 const missionTypeIn = (byId: ReadonlyMap<string, Mission>, id: string | null) => (id ? byId.get(id)?.type ?? "unknown" : "unknown");
 
 /**
- * A microphone failure: an analytics event, and a handled exception in error tracking (which
- * starts the session replay: analytics/init.ts). The error carries no prompt or audio.
+ * The speaker's own situation, not a fault of the app: the microphone blocked for the site (the
+ * studio shows how to allow it) or an in-app browser that cannot record (it says to open the
+ * browser). Counted by the record_mic_error event only; error tracking had 98 of these a week.
+ */
+const MIC_CODES_NOT_ERRORS: ReadonlySet<MicErrorCode> = new Set(["permission-denied", "inApp"]);
+
+/**
+ * A microphone failure: an analytics event, and for a real failure a handled exception in error
+ * tracking (which starts the session replay: analytics/init.ts). The error carries no prompt or audio.
  */
 function reportMicError(code: MicErrorCode, inApp: boolean, error: unknown) {
   track("record_mic_error", { code, in_app_browser: inApp });
+  if (MIC_CODES_NOT_ERRORS.has(code)) return;
   reportException(error instanceof Error ? error : new Error(`Microphone: ${code}`), { source: "studio-mic", mic_code: code });
 }

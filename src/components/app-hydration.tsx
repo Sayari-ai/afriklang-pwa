@@ -19,9 +19,14 @@ import { useLocale } from "next-intl";
 
 import { isSupportedLocale, type Locale } from "@/i18n/locales";
 import { registerServiceWorker } from "@/lib/campaign/service-worker";
+import { installTranslateGuard } from "@/lib/dom/translate-guard";
 import { retireLearningAppData } from "@/lib/storage/retire-learning-app";
 import { useAppLocale } from "@/stores/app-locale";
 import { initInstallPromptCapture, useInstallPrompt } from "@/stores/install-prompt";
+
+// Before React hydrates (this module loads with the root layout): page translation must not crash
+// React's DOM updates (translate-guard.ts).
+if (typeof window !== "undefined") installTranslateGuard();
 
 export function AppHydration() {
   // The locale next-intl resolved server-side, forwarded to the locale store so client

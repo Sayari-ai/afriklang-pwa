@@ -4,13 +4,20 @@ import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 
 import { reportException } from "@/lib/analytics/client";
-import { retryAction, type ErrorBoundaryActions } from "@/lib/campaign/error-recovery";
+import { track } from "@/lib/analytics/events";
+import { reloadOnceForChunkError, retryAction, type ErrorBoundaryActions } from "@/lib/campaign/error-recovery";
 
 // Next 16.4 passes `retry` and `reset` (no more `unstable_retry`): retryAction picks what is there.
 export default function Error({ error, ...actions }: { error: globalThis.Error & { digest?: string } } & ErrorBoundaryActions) {
   const t = useTranslations("campaign.common");
 
   useEffect(() => {
+    // A file of an older version gone after an update: reload once, the new version loads.
+    const reload = () => {
+      track("chunk_reload", {}, { instant: true });
+      window.location.reload();
+    };
+    if (reloadOnceForChunkError(error, { reload })) return;
     reportException(error, { boundary: "app/error.tsx", digest: error.digest });
   }, [error]);
 

@@ -34,11 +34,21 @@ export function asStorageError(e: unknown): Error {
 export function guardStore<S extends Record<string, (...args: never[]) => Promise<unknown>>>(store: S, reopen: () => void): S {
   const out = {} as Record<string, unknown>;
   for (const [name, op] of Object.entries(store)) {
-    out[name] = (...args: never[]) =>
-      op(...args).catch((e: unknown) => {
+    out[name] = (...args: never[]) => {
+      // idb-keyval opens the database synchronously: where the browser has no IndexedDB at all
+      // (PostHog, Dec 2026: "Can't find variable: indexedDB", Chrome on iOS) that throws before
+      // any promise exists. It becomes a rejection like every other storage failure.
+      let p: Promise<unknown>;
+      try {
+        p = op(...args);
+      } catch (e) {
+        p = Promise.reject(e);
+      }
+      return p.catch((e: unknown) => {
         reopen();
         throw asStorageError(e);
       });
+    };
   }
   return out as S;
 }
