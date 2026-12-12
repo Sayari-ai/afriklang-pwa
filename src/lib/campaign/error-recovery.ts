@@ -41,3 +41,41 @@ export function retryAction(props: ErrorBoundaryActions, reload: () => void = ()
     }
   };
 }
+
+/**
+ * A script file of the app could not be loaded (ChunkLoadError): the page names a file of an
+ * older version that is gone after an update (APP2-22). PostHog, Nov-Dec 2026: 38 times, 24
+ * speakers, each left on the error screen. Pure: exported for tests.
+ */
+export function isChunkLoadError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const { name, message } = error as { name?: unknown; message?: unknown };
+  if (name === "ChunkLoadError") return true;
+  return typeof message === "string" && /Loading (CSS )?chunk [\w-]+ failed/.test(message);
+}
+
+const CHUNK_RELOAD_KEY = "afriklang.chunkReloadAt.v1";
+/** At most one automatic reload a minute: a file that is really gone must not loop. */
+const CHUNK_RELOAD_GAP_MS = 60_000;
+
+/**
+ * For a ChunkLoadError, reload the page once (the new version then loads) instead of showing the
+ * error screen. Returns whether it reloaded. Never throws.
+ */
+export function reloadOnceForChunkError(
+  error: unknown,
+  { storage, reload, now = Date.now() }: { storage?: Pick<Storage, "getItem" | "setItem"> | null; reload?: () => void; now?: number } = {},
+): boolean {
+  if (!isChunkLoadError(error)) return false;
+  try {
+    const store = storage === undefined ? window.sessionStorage : storage;
+    if (!store) return false;
+    const last = Number(store.getItem(CHUNK_RELOAD_KEY) ?? 0);
+    if (Number.isFinite(last) && now - last < CHUNK_RELOAD_GAP_MS) return false;
+    store.setItem(CHUNK_RELOAD_KEY, String(now));
+    (reload ?? (() => window.location.reload()))();
+    return true;
+  } catch {
+    return false;
+  }
+}

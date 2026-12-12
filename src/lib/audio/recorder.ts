@@ -49,6 +49,46 @@ const WORKLET_NAME = "pcm-recorder";
 const RESUME_TIMEOUT_MS = 3000;
 
 /**
+ * Load the recorder worklet into `ctx`. When the browser fails to fetch or import it by address
+ * (PostHog, Nov-Dec 2026, 27 speakers: Safari "Importing a module script failed", Chrome "Failed to
+ * load worklet module script ... (Network error)" on a weak connection), the script is fetched once
+ * more (the service worker has it saved) and loaded from memory (a blob: address). Exported for tests.
+ */
+export async function loadWorklet(
+  ctx: Pick<AudioContext, "audioWorklet">,
+  deps: { fetchText?: (url: string) => Promise<string>; blobUrl?: (code: string) => { url: string; revoke: () => void } } = {},
+): Promise<void> {
+  try {
+    await ctx.audioWorklet.addModule(WORKLET_URL);
+    return;
+  } catch (first) {
+    const fetchText = deps.fetchText ?? (async (url: string) => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.text();
+    });
+    const blobUrl = deps.blobUrl ?? ((code: string) => {
+      const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+      return { url, revoke: () => URL.revokeObjectURL(url) };
+    });
+    let code: string;
+    try {
+      code = await fetchText(WORKLET_URL);
+    } catch {
+      throw first;
+    }
+    const blob = blobUrl(code);
+    try {
+      await ctx.audioWorklet.addModule(blob.url);
+    } catch {
+      throw first;
+    } finally {
+      blob.revoke();
+    }
+  }
+}
+
+/**
  * Source + worklet on `ctx`. Firefox refuses to connect a microphone stream to a context whose
  * sample rate differs from the device's ("different sample-rate is currently not supported"):
  * then the pipeline is built again on a context at the device's own rate, and stop() resamples
@@ -72,7 +112,7 @@ async function connectPipeline(ctx: AudioContext, stream: MediaStream): Promise<
     let native: AudioContext | null = null;
     try {
       native = new AudioContext();
-      await native.audioWorklet.addModule(WORKLET_URL);
+      await loadWorklet(native);
       return { ctx: native, ...build(native) };
     } catch {
       if (native) void native.close().catch(() => undefined);
@@ -287,7 +327,7 @@ export class WavRecorder {
       // Firefox but ignored on Safari. We read back `ctx.sampleRate`
       // before encoding and resample if needed see `stop()`.
       ctx = new AudioContext({ sampleRate: WAV_TARGET_SAMPLE_RATE });
-      await ctx.audioWorklet.addModule(WORKLET_URL);
+      await loadWorklet(ctx);
     } catch (e) {
       stream.getTracks().forEach((t) => t.stop());
       throw new RecorderError(

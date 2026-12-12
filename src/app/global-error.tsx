@@ -3,7 +3,8 @@
 import { useEffect } from "react";
 
 import { reportException } from "@/lib/analytics/client";
-import { retryAction, type ErrorBoundaryActions } from "@/lib/campaign/error-recovery";
+import { track } from "@/lib/analytics/events";
+import { reloadOnceForChunkError, retryAction, type ErrorBoundaryActions } from "@/lib/campaign/error-recovery";
 
 /**
  * Last-resort boundary for errors in the root layout. It replaces the
@@ -13,6 +14,12 @@ import { retryAction, type ErrorBoundaryActions } from "@/lib/campaign/error-rec
  */
 export default function GlobalError({ error, ...actions }: { error: Error & { digest?: string } } & ErrorBoundaryActions) {
   useEffect(() => {
+    // A file of an older version gone after an update: reload once, the new version loads.
+    const reload = () => {
+      track("chunk_reload", {}, { instant: true });
+      window.location.reload();
+    };
+    if (reloadOnceForChunkError(error, { reload })) return;
     reportException(error, { boundary: "app/global-error.tsx", digest: error.digest });
   }, [error]);
 

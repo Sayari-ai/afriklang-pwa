@@ -64,3 +64,27 @@ describe("quietRunner", () => {
     expect(asStorageError(new OutboxStorageError(null))).toBeInstanceOf(OutboxStorageError);
   });
 });
+
+describe("guardStore without IndexedDB", () => {
+  it("turns a synchronous throw (no indexedDB at all) into a storage rejection", async () => {
+    const reopen = vi.fn();
+    const store = guardStore(
+      {
+        all: (): Promise<unknown> => {
+          throw new ReferenceError("Can't find variable: indexedDB");
+        },
+      },
+      reopen,
+    );
+    let thrownSync = false;
+    let p: Promise<unknown> | undefined;
+    try {
+      p = store.all();
+    } catch {
+      thrownSync = true;
+    }
+    expect(thrownSync).toBe(false);
+    await expect(p).rejects.toBeInstanceOf(OutboxStorageError);
+    expect(reopen).toHaveBeenCalledTimes(1);
+  });
+});
