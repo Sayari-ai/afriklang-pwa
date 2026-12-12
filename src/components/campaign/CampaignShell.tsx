@@ -23,6 +23,7 @@ import { useCampaignList, useCampaignSession, useSavedCampaignList } from "@/lib
 import { useAppUpdate } from "@/lib/campaign/app-update";
 import { measureClockSkew } from "@/lib/campaign/clock";
 import { saveOfflinePages } from "@/lib/campaign/offline-pages";
+import { checkBuild, onStaleLinkClick } from "@/lib/campaign/stale-build";
 import { askPersistentStorage } from "@/lib/campaign/storage-safety";
 import { useOutbox, useOutboxRunner } from "@/lib/campaign/outbox-client";
 import { languageCodeOf } from "@/lib/campaign/profile-form";
@@ -50,6 +51,7 @@ export function CampaignShell({ children }: { children: ReactNode }) {
   useOutboxRunner(userId);
   useSamplesOffRetry(userId);
   useOfflinePages();
+  useStaleBuildGuard();
   useInvitationLocale(/^\/campaign\/[^/]+\/studio/.test(pathname));
   useAnalyticsIdentity(session.status);
   // Signed in: ask for storage the browser will not clear by itself (APP-007).
@@ -92,6 +94,27 @@ function useAnalyticsIdentity(status: ReturnType<typeof useCampaignSession>["sta
     if (status === "signedOut") resetIdentity();
     else if (status === "signedIn" && contributorId) identifyContributor(contributorId, { role: "speaker", native_language: nativeLanguage, app_locale: locale });
   }, [status, contributorId, nativeLanguage, locale]);
+}
+
+/**
+ * A page saved by an older build (served by the service worker) loads the next page in full
+ * rather than through the router (stale-build.ts). Asked on open, on coming back online and on
+ * coming back to the foreground (an installed app stays open for days).
+ */
+function useStaleBuildGuard() {
+  const online = useOnline();
+  useEffect(() => {
+    if (online) void checkBuild();
+  }, [online]);
+  useEffect(() => {
+    const onVisible = () => document.visibilityState === "visible" && void checkBuild();
+    document.addEventListener("visibilitychange", onVisible);
+    document.addEventListener("click", onStaleLinkClick, true);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      document.removeEventListener("click", onStaleLinkClick, true);
+    };
+  }, []);
 }
 
 /** Keep the speaker's pages saved on the phone so the app opens offline (offline-pages.ts). */

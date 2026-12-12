@@ -40,6 +40,8 @@ export type AnalyticsEvents = {
   sw_register_failed: { reason: string };
   /** A tutorial video opened on a campaign page (S1 test, S2 campaign, S3 pool), in the language played. */
   tutorial_opened: { video: "s1" | "s2" | "s3"; language: "en" | "fr" };
+  /** This page was made by another build than the server runs: links now load pages in full (stale-build.ts). */
+  stale_page_detected: { page_build: string; server_build: string };
 };
 
 export type AnalyticsEventName = keyof AnalyticsEvents;
@@ -64,6 +66,7 @@ export const ANALYTICS_EVENTS = [
   "test_completed",
   "app_update_applied",
   "sw_register_failed",
+  "stale_page_detected",
 ] as const satisfies readonly AnalyticsEventName[];
 
 /** Longest string property kept: codes and language tags are short; anything longer is cut. */
