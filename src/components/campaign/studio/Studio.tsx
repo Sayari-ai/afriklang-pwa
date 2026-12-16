@@ -22,7 +22,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useLocale, useTranslations } from "next-intl";
 import { checkTake, sha256Hex, type FullAnalysis, type TakeProblem } from "@/lib/audio/analyze";
 import { RecorderError, WavRecorder, acquireMicStream, prewarmAudioWorklet } from "@/lib/audio/recorder";
-import { MIC_BLOCKED_STEPS, MIC_START_HINT_MS, MIC_START_TIMEOUT_MS, micHelpFor, type MicHelp } from "@/lib/audio/mic-help";
+import { MIC_BLOCKED_STEPS, MIC_START_HINT_MS, MIC_START_TIMEOUT_MS, isGoogleAppOnIos, micHelpFor, type MicHelp } from "@/lib/audio/mic-help";
 import { buildAudioMetadata, parseDevice, varietyFor } from "@/lib/campaign/audio-metadata";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/campaign/drafts";
 import { LOW_SPACE_BYTES, freeSpaceBytes } from "@/lib/campaign/storage-safety";
@@ -315,11 +315,16 @@ export function Studio({ campaignId, card, missions, userId, speakerId, contribu
   const showMicError = useCallback(
     (e: unknown) => {
       const code = e instanceof RecorderError ? e.code : "internal";
-      const help = micHelpFor(typeof navigator === "undefined" ? "" : navigator.userAgent);
+      const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
+      const help = micHelpFor(ua);
       reportMicError(help === "inApp" && code !== "no-mic" ? "inApp" : code, help === "inApp", e);
       // Inside WhatsApp, Facebook and the like, the answer is the same whatever failed: open the
-      // page in the phone's browser.
-      setMicError(help === "inApp" && code !== "no-mic" ? t("mic.inApp") : t(`mic.${code}`));
+      // page in the phone's browser. The Google app's browser on iPhone records for most speakers;
+      // only when its audio engine cannot start is Safari the way out.
+      const googleAppEngine = e instanceof RecorderError && e.stage === "audioSetup" && isGoogleAppOnIos(ua);
+      setMicError(
+        help === "inApp" && code !== "no-mic" ? t("mic.inApp") : googleAppEngine ? t("mic.googleApp") : t(`mic.${code}`),
+      );
       setMicHelp(code === "permission-denied" && help !== "inApp" ? help : null);
       setMicBlocked((n) => (code === "permission-denied" && help !== "inApp" ? n + 1 : 0));
     },

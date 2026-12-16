@@ -96,6 +96,7 @@
     "noSpace": "Your phone is full, so this take could not be saved. Free some space (photos, videos, apps), then press Submit again.",
     "startTimeout": "The microphone did not start. If your browser asked for the microphone, tap Allow. Otherwise reload the page and tap Record again.",
     "inApp": "This page is open inside another app (WhatsApp, Facebook, Instagram…), which does not give it the microphone. Open the link in Chrome or Safari, then record.",
+    "googleApp": "The Google app's built-in browser could not start the recording on this phone. Open this page in Safari, then record.",
     "help": {
       "android": "To allow it: tap the lock or ⓘ next to the web address › Permissions › Microphone › Allow. If it is already allowed, open your phone's Settings › Apps › Chrome › Permissions › Microphone › Allow. In the installed app: press and hold its icon › App info › Permissions › Microphone. Then reload the page.",
       "ios": "To allow it: tap “aA” next to the web address › Website Settings › Microphone › Allow. Also check your iPhone's Settings › Safari › Microphone › Allow (or Settings › Chrome › Microphone if you use Chrome). Then reload the page.",

@@ -18,6 +18,17 @@ export function micHelpFor(userAgent: string | null | undefined): MicHelp {
 }
 
 /**
+ * The Google app's built-in browser on iPhone and iPad (user agent "GSA/…"). Its user agent has a
+ * "Safari/" token, so `isInAppBrowser` does not count it: most speakers record from it without
+ * trouble (Dec 2026: 65 speakers, 746 uploads in 30 days). On some phones its audio engine never
+ * loads, and only then does the studio send the speaker to Safari.
+ */
+export function isGoogleAppOnIos(userAgent: string | null | undefined): boolean {
+  const ua = userAgent ?? "";
+  return /iPhone|iPad|iPod/.test(ua) && /\bGSA\//.test(ua);
+}
+
+/**
  * The recording did not start within this time after the countdown: the browser never answered
  * the microphone request (a prompt left open or hidden, or an in-app browser that never shows it),
  * or the audio pipeline hung. Without a limit the studio stayed on "Get ready…" for good.

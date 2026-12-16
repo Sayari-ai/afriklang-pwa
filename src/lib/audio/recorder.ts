@@ -122,7 +122,12 @@ async function connectPipeline(ctx: AudioContext, stream: MediaStream): Promise<
 }
 
 export class RecorderError extends Error {
-  constructor(message: string, public readonly code: RecorderErrorCode) {
+  /**
+   * `audioSetup`: the microphone was granted but the audio engine (context + worklet) could not
+   * start, even from memory. Seen on the Google app's built-in browser on iPhone (PostHog, Dec
+   * 2026), where the studio then tells the speaker to open the page in Safari.
+   */
+  constructor(message: string, public readonly code: RecorderErrorCode, public readonly stage?: "audioSetup") {
     super(message);
     this.name = "RecorderError";
   }
@@ -333,6 +338,7 @@ export class WavRecorder {
       throw new RecorderError(
         `AudioContext setup failed: ${(e as Error).message}`,
         "internal",
+        "audioSetup",
       );
     }
 
